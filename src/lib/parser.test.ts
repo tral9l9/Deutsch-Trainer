@@ -1,0 +1,1 @@
+import {test,expect} from 'vitest';import{parse,choices,normalize}from './parser';test('import and options',()=>{const p=parse('Ich helfe dir.\tЯ помогу тебе.\nDu bist da.\tТы здесь.');expect(p.length).toBe(2);expect(choices('dir',p)).toContain('dir');expect(normalize('Ich helfe dir!')).toBe('ich helfe dir')});
