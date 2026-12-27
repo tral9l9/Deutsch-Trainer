@@ -1,0 +1,802 @@
+[
+  {
+    "id": "1",
+    "verb": "sein",
+    "de": "Ich bin gleich da.",
+    "ru": "Я скоро буду.",
+    "rule": "sein + Prädikativ",
+    "forms": ""
+  },
+  {
+    "id": "2",
+    "verb": "haben",
+    "de": "Hast du kurz Zeit?",
+    "ru": "У тебя есть минутка?",
+    "rule": "A",
+    "forms": ""
+  },
+  {
+    "id": "3",
+    "verb": "können",
+    "de": "Kannst du kurz warten?",
+    "ru": "Можешь немного подождать?",
+    "rule": "Inf",
+    "forms": ""
+  },
+  {
+    "id": "4",
+    "verb": "werden",
+    "de": "Es wird schon dunkel.",
+    "ru": "Уже темнеет.",
+    "rule": "Inf oder Partizip II",
+    "forms": ""
+  },
+  {
+    "id": "5",
+    "verb": "machen",
+    "de": "Was machst du morgen?",
+    "ru": "Что ты делаешь завтра?",
+    "rule": "A",
+    "forms": ""
+  },
+  {
+    "id": "6",
+    "verb": "sagen",
+    "de": "Sag mir kurz Bescheid.",
+    "ru": "Дай мне знать.",
+    "rule": "D + A",
+    "forms": ""
+  },
+  {
+    "id": "7",
+    "verb": "geben",
+    "de": "Gibst du mir den Schlüssel?",
+    "ru": "Передашь мне ключ?",
+    "rule": "D + A",
+    "forms": ""
+  },
+  {
+    "id": "8",
+    "verb": "müssen",
+    "de": "Ich muss gleich los.",
+    "ru": "Мне скоро нужно идти.",
+    "rule": "Inf",
+    "forms": ""
+  },
+  {
+    "id": "9",
+    "verb": "gehen",
+    "de": "Worum geht es denn?",
+    "ru": "А о чём речь?",
+    "rule": "es geht um + A",
+    "forms": ""
+  },
+  {
+    "id": "10",
+    "verb": "glauben",
+    "de": "Ich glaube dir.",
+    "ru": "Я тебе верю.",
+    "rule": "D",
+    "forms": ""
+  },
+  {
+    "id": "11",
+    "verb": "kommen",
+    "de": "Woher kommst du?",
+    "ru": "Откуда ты?",
+    "rule": "aus D",
+    "forms": ""
+  },
+  {
+    "id": "12",
+    "verb": "wollen",
+    "de": "Willst du mitkommen?",
+    "ru": "Хочешь пойти с нами?",
+    "rule": "Inf",
+    "forms": ""
+  },
+  {
+    "id": "13",
+    "verb": "wissen",
+    "de": "Weißt du das noch?",
+    "ru": "Ты ещё это помнишь?",
+    "rule": "A",
+    "forms": ""
+  },
+  {
+    "id": "14",
+    "verb": "sehen",
+    "de": "Siehst du den Bus?",
+    "ru": "Видишь автобус?",
+    "rule": "A",
+    "forms": ""
+  },
+  {
+    "id": "15",
+    "verb": "finden",
+    "de": "Wie findest du die Idee?",
+    "ru": "Как тебе эта идея?",
+    "rule": "A + Adj",
+    "forms": ""
+  },
+  {
+    "id": "16",
+    "verb": "denken",
+    "de": "Denk bitte an den Termin.",
+    "ru": "Не забудь про встречу.",
+    "rule": "an A",
+    "forms": ""
+  },
+  {
+    "id": "17",
+    "verb": "mögen",
+    "de": "Ich mag den Film.",
+    "ru": "Мне нравится этот фильм.",
+    "rule": "A",
+    "forms": ""
+  },
+  {
+    "id": "18",
+    "verb": "fragen",
+    "de": "Frag ihn nach dem Weg.",
+    "ru": "Спроси у него дорогу.",
+    "rule": "A + nach D",
+    "forms": ""
+  },
+  {
+    "id": "19",
+    "verb": "heißen",
+    "de": "Wie heißt das auf Deutsch?",
+    "ru": "Как это называется по-немецки?",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "20",
+    "verb": "leben",
+    "de": "Ich lebe in Deutschland.",
+    "ru": "Я живу в Германии.",
+    "rule": "in D",
+    "forms": ""
+  },
+  {
+    "id": "21",
+    "verb": "arbeiten",
+    "de": "Ich arbeite gerade an dem Bericht.",
+    "ru": "Я сейчас работаю над отчётом.",
+    "rule": "an D",
+    "forms": ""
+  },
+  {
+    "id": "22",
+    "verb": "lernen",
+    "de": "Ich lerne gerade Deutsch.",
+    "ru": "Я сейчас учу немецкий.",
+    "rule": "A",
+    "forms": ""
+  },
+  {
+    "id": "23",
+    "verb": "sollen",
+    "de": "Soll ich dir helfen?",
+    "ru": "Тебе помочь?",
+    "rule": "Inf",
+    "forms": ""
+  },
+  {
+    "id": "24",
+    "verb": "sprechen",
+    "de": "Ich spreche mit ihm über den Plan.",
+    "ru": "Я говорю с ним о плане.",
+    "rule": "mit D über A",
+    "forms": ""
+  },
+  {
+    "id": "25",
+    "verb": "meinen",
+    "de": "Was meinst du damit?",
+    "ru": "Что ты имеешь в виду?",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "26",
+    "verb": "fahren",
+    "de": "Ich fahre mit dem Rad.",
+    "ru": "Я еду на велосипеде.",
+    "rule": "mit D",
+    "forms": ""
+  },
+  {
+    "id": "27",
+    "verb": "tun",
+    "de": "Was kann ich für dich tun?",
+    "ru": "Чем я могу тебе помочь?",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "28",
+    "verb": "brauchen",
+    "de": "Brauchst du den Wagen noch?",
+    "ru": "Тебе ещё нужна машина?",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "29",
+    "verb": "bekommen",
+    "de": "Wann bekomme ich das Geld?",
+    "ru": "Когда я получу деньги?",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "30",
+    "verb": "stehen",
+    "de": "Was steht auf dem Zettel?",
+    "ru": "Что написано на записке?",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "31",
+    "verb": "gucken",
+    "de": "Guck mal auf die Uhr.",
+    "ru": "Посмотри на часы.",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "32",
+    "verb": "essen",
+    "de": "Was essen wir heute?",
+    "ru": "Что мы сегодня едим?",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "33",
+    "verb": "wohnen",
+    "de": "Ich wohne in der Nähe.",
+    "ru": "Я живу неподалёку.",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "34",
+    "verb": "kennen",
+    "de": "Kennst du den Mann?",
+    "ru": "Ты знаешь этого мужчину?",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "35",
+    "verb": "fühlen",
+    "de": "Wie fühlst du dich?",
+    "ru": "Как ты себя чувствуешь?",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "36",
+    "verb": "schreiben",
+    "de": "Schreib mir kurz eine Nachricht.",
+    "ru": "Черкни мне пару слов.",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "37",
+    "verb": "passieren",
+    "de": "Was ist dir passiert?",
+    "ru": "Что с тобой случилось?",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "38",
+    "verb": "dürfen",
+    "de": "Darf ich kurz stören?",
+    "ru": "Можно тебя на минутку отвлечь?",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "39",
+    "verb": "nehmen",
+    "de": "Ich nehme den nächsten Zug.",
+    "ru": "Я поеду следующим поездом.",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "40",
+    "verb": "verstehen",
+    "de": "Ich verstehe dich gut.",
+    "ru": "Я хорошо тебя понимаю.",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "41",
+    "verb": "freuen",
+    "de": "Ich freue mich auf den Urlaub.",
+    "ru": "Я с нетерпением жду отпуска.",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "42",
+    "verb": "laufen",
+    "de": "Wie läuft es bei dir?",
+    "ru": "Как у тебя дела?",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "43",
+    "verb": "kaufen",
+    "de": "Ich kaufe dir ein Eis.",
+    "ru": "Я куплю тебе мороженое.",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "44",
+    "verb": "lassen",
+    "de": "Lass mich kurz überlegen.",
+    "ru": "Дай мне немного подумать.",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "45",
+    "verb": "helfen",
+    "de": "Hilfst du mir beim Packen?",
+    "ru": "Поможешь мне собраться?",
+    "rule": "D + bei D",
+    "forms": ""
+  },
+  {
+    "id": "46",
+    "verb": "hören",
+    "de": "Hörst du das auch?",
+    "ru": "Ты тоже это слышишь?",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "47",
+    "verb": "funktionieren",
+    "de": "Jetzt funktioniert es wieder.",
+    "ru": "Теперь снова работает.",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "48",
+    "verb": "spielen",
+    "de": "Spielst du mit uns?",
+    "ru": "Поиграешь с нами?",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "49",
+    "verb": "aussehen",
+    "de": "Du siehst müde aus.",
+    "ru": "Ты выглядишь уставшим.",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "50",
+    "verb": "reden",
+    "de": "Wir müssen über den Preis reden.",
+    "ru": "Нам нужно поговорить о цене.",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "51",
+    "verb": "bleiben",
+    "de": "Ich bleibe heute zu Hause.",
+    "ru": "Я сегодня останусь дома.",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "52",
+    "verb": "versuchen",
+    "de": "Ich versuche, früher zu kommen.",
+    "ru": "Я постараюсь прийти пораньше.",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "53",
+    "verb": "treffen",
+    "de": "Ich treffe mich mit einem Kollegen.",
+    "ru": "Я встречаюсь с коллегой.",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "54",
+    "verb": "benutzen",
+    "de": "Darf ich dein Handy benutzen?",
+    "ru": "Можно воспользоваться твоим телефоном?",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "55",
+    "verb": "hoffen",
+    "de": "Ich hoffe auf gutes Wetter.",
+    "ru": "Надеюсь на хорошую погоду.",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "56",
+    "verb": "studieren",
+    "de": "Was studierst du?",
+    "ru": "На кого ты учишься?",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "57",
+    "verb": "gehören",
+    "de": "Wem gehört das Fahrrad?",
+    "ru": "Чей это велосипед?",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "58",
+    "verb": "schauen",
+    "de": "Schau mal auf das Schild.",
+    "ru": "Посмотри на табличку.",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "59",
+    "verb": "vorstellen",
+    "de": "Kannst du dir das vorstellen?",
+    "ru": "Можешь себе это представить?",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "60",
+    "verb": "kriegen",
+    "de": "Wann kriege ich das Geld?",
+    "ru": "Когда я получу деньги?",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "61",
+    "verb": "halten",
+    "de": "Ich halte ihn für zuverlässig.",
+    "ru": "Я считаю его надёжным.",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "62",
+    "verb": "trinken",
+    "de": "Ich trinke nur Wasser.",
+    "ru": "Я пью только воду.",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "63",
+    "verb": "lieben",
+    "de": "Ich liebe diesen Film.",
+    "ru": "Я обожаю этот фильм.",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "64",
+    "verb": "bauen",
+    "de": "Wir bauen ein Haus.",
+    "ru": "Мы строим дом.",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "65",
+    "verb": "bringen",
+    "de": "Bringst du mir ein Glas Wasser?",
+    "ru": "Принесёшь мне стакан воды?",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "66",
+    "verb": "stimmen",
+    "de": "Das stimmt so nicht.",
+    "ru": "Это не совсем так.",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "67",
+    "verb": "zeigen",
+    "de": "Zeig mir mal das Foto.",
+    "ru": "Покажи мне фотографию.",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "68",
+    "verb": "anfangen",
+    "de": "Wann fängst du damit an?",
+    "ru": "Когда ты за это возьмёшься?",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "69",
+    "verb": "lesen",
+    "de": "Was liest du gerade?",
+    "ru": "Что ты сейчас читаешь?",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "70",
+    "verb": "liegen",
+    "de": "Woran liegt das?",
+    "ru": "С чем это связано?",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "71",
+    "verb": "merken",
+    "de": "Das muss ich mir merken.",
+    "ru": "Мне нужно это запомнить.",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "72",
+    "verb": "erzählen",
+    "de": "Erzähl mir von deinem Tag.",
+    "ru": "Расскажи мне, как прошёл твой день.",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "73",
+    "verb": "ahnen",
+    "de": "Ich habe es geahnt.",
+    "ru": "Я так и знал.",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "74",
+    "verb": "stellen",
+    "de": "Stell die Tasche auf den Tisch.",
+    "ru": "Поставь сумку на стол.",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "75",
+    "verb": "bedeuten",
+    "de": "Was bedeutet das?",
+    "ru": "Что это значит?",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "76",
+    "verb": "antworten",
+    "de": "Ich antworte dir später.",
+    "ru": "Я отвечу тебе позже.",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "77",
+    "verb": "sitzen",
+    "de": "Ich sitze am Fenster.",
+    "ru": "Я сижу у окна.",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "78",
+    "verb": "fallen",
+    "de": "Das Glas ist auf den Boden gefallen.",
+    "ru": "Стакан упал на пол.",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "79",
+    "verb": "planen",
+    "de": "Wir planen einen Ausflug.",
+    "ru": "Мы планируем поездку.",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "80",
+    "verb": "erfahren",
+    "de": "Wann hast du davon erfahren?",
+    "ru": "Когда ты об этом узнал?",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "81",
+    "verb": "besuchen",
+    "de": "Wir besuchen unsere Eltern.",
+    "ru": "Мы навещаем родителей.",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "82",
+    "verb": "nennen",
+    "de": "Wie nennt man das?",
+    "ru": "Как это называют?",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "83",
+    "verb": "fliegen",
+    "de": "Wir fliegen nach Wien.",
+    "ru": "Мы летим в Вену.",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "84",
+    "verb": "schaffen",
+    "de": "Schaffst du das allein?",
+    "ru": "Ты справишься сам?",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "85",
+    "verb": "danken",
+    "de": "Ich danke dir für die Hilfe.",
+    "ru": "Спасибо тебе за помощь.",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "86",
+    "verb": "unterstützen",
+    "de": "Wir unterstützen dich dabei.",
+    "ru": "Мы тебя в этом поддержим.",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "87",
+    "verb": "ziehen",
+    "de": "Wir ziehen nach Köln.",
+    "ru": "Мы переезжаем в Кёльн.",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "88",
+    "verb": "entwickeln",
+    "de": "Wie entwickelt sich das?",
+    "ru": "Как продвигается дело?",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "89",
+    "verb": "ankommen",
+    "de": "Es kommt auf den Preis an.",
+    "ru": "Всё зависит от цены.",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "90",
+    "verb": "reisen",
+    "de": "Wir reisen nach Italien.",
+    "ru": "Мы едем в Италию.",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "91",
+    "verb": "suchen",
+    "de": "Ich suche meinen Schlüssel.",
+    "ru": "Я ищу свой ключ.",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "92",
+    "verb": "erklären",
+    "de": "Erklär mir bitte die Regel.",
+    "ru": "Объясни мне, пожалуйста, правило.",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "93",
+    "verb": "kosten",
+    "de": "Was kostet das?",
+    "ru": "Сколько это стоит?",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "94",
+    "verb": "nutzen",
+    "de": "Ich nutze die App jeden Tag.",
+    "ru": "Я каждый день пользуюсь приложением.",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "95",
+    "verb": "entscheiden",
+    "de": "Ich habe mich für den Kurs entschieden.",
+    "ru": "Я выбрал этот курс.",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "96",
+    "verb": "empfehlen",
+    "de": "Kannst du mir ein Buch empfehlen?",
+    "ru": "Можешь порекомендовать мне книгу?",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "97",
+    "verb": "führen",
+    "de": "Der Weg führt zum Bahnhof.",
+    "ru": "Эта дорога ведёт к вокзалу.",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "98",
+    "verb": "anschauen",
+    "de": "Schau dir das mal an.",
+    "ru": "Посмотри-ка на это.",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "99",
+    "verb": "beschreiben",
+    "de": "Kannst du mir den Weg beschreiben?",
+    "ru": "Можешь объяснить мне, как пройти?",
+    "rule": "",
+    "forms": ""
+  },
+  {
+    "id": "100",
+    "verb": "erinnern",
+    "de": "Erinnerst du dich an mich?",
+    "ru": "Ты меня помнишь?",
+    "rule": "",
+    "forms": ""
+  }
+]
