@@ -32,7 +32,7 @@ export function ChunkDrill({
   progress?: Card;
   onRate: (grade: Grade, errors: number, details?: AttemptDetails) => void;
   speak: (text: string) => void;
-  onAdd: (cards: Chunk[]) => void;
+  onAdd: (cards: Chunk[], destination: 'now'|'end'|'library') => number;
   mode: Mode;
   onMode: (mode: Mode) => void;
 }) {
@@ -336,14 +336,14 @@ export function ChunkDrill({
           </div>)}
           <div className="tool-row">
             <button onClick={()=>setSheet(false)}>Отмена</button>
-            <button className="primary" disabled={!selected.length} onClick={()=>{
+            {([['now','Тренировать сейчас'],['end','Добавить в конец очереди'],['library','Сохранить в библиотеку']] as const).map(([destination,label])=><button key={destination} className={destination==='now'?'primary':undefined} disabled={!selected.length} onClick={()=>{
               const chosen=generated.filter(c=>selected.includes(c.id));
-              onAdd(chosen);
+              const count=onAdd(chosen,destination);
               setGenerated(v=>v.filter(c=>!selected.includes(c.id)));
               setSelected([]);
               setSheet(false);
-              AT('Добавлено карточек: '+chosen.length);
-            }}>Добавить выбранные ({selected.length})</button>
+              AT('Добавлено карточек: '+count);
+            }}>{label} ({selected.length})</button>)}
           </div>
         </dialog>
       )}

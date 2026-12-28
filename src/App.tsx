@@ -7,7 +7,7 @@ import { practiceList, weakItems, histories, type Activity } from './lib/activit
 import { Practice } from './components/Practice';
 import Dexie from 'dexie';
 import deck from './deck.json';
-import { parse, type Phrase } from './lib/parser';
+import { parse, normalize, type Phrase } from './lib/parser';
 import { parseChunks, type Chunk } from './lib/chunks';
 import { fresh, review, restore, queue, Rating, type Card } from './lib/fsrs';
 import { validateBackup, serializeBackup } from './lib/backup';
@@ -217,11 +217,19 @@ export function App() {
     if (session[index + 1]) I(index + 1);
     else T('Сегодня');
   }
-  function add(cards: Chunk[]) {
-    const added = cards.map((c) => ({ ...c, verb: c.tag, forms: '' }));
-    S((v) => ({ ...v, phrases: [...v.phrases, ...added] }));
-    Q((v) => [...v, ...added]);
-    S(v=>({...v,resume:v.resume?{...v.resume,ids:[...v.resume.ids,...added.map(p=>p.id)]}:undefined}));
+  function add(cards: Chunk[], destination: 'now'|'end'|'library' = 'end') {
+    const seen = new Set(s.phrases.map(p=>normalize(p.de.replace('|',' '))));
+    const ids = new Set(s.phrases.map(p=>p.id));
+    const added = cards.filter(c=>{
+      const key=normalize(c.de.replace('|',' '));
+      if(!key||seen.has(key)||ids.has(c.id)) return false;
+      seen.add(key); ids.add(c.id); return true;
+    }).map(c=>({...c,verb:c.tag,forms:''}));
+    if(!added.length) return 0;
+    const next = destination==='now' ? [...session.slice(0,index),...added,...session.slice(index)] : [...session,...added];
+    S(v=>({...v,phrases:[...v.phrases,...added],resume:destination==='library'?v.resume:{ids:next.map(p=>p.id),index,kind:practice,correct:practiceCorrect}}));
+    if(destination!=='library') Q(next);
+    return added.length;
   }
   async function exportData() {
     try {

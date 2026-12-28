@@ -42,7 +42,7 @@ export function TrainingTab(p: {
   events: StudyEvent[];
   speak: (s: string, lang?:string) => void;
   onRate: Rate;
-  onAdd: (c: Chunk[]) => void;
+  onAdd: (c: Chunk[], destination: 'now'|'end'|'library') => number;
 }) {
   const [mode, setMode] = useState(initialMode);
   const card = useMemo(() => toChunk(p.phrase), [p.phrase]),
