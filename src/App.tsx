@@ -12,6 +12,7 @@ import { parseChunks, type Chunk } from './lib/chunks';
 import { fresh, review, restore, queue, Rating, type Card } from './lib/fsrs';
 import { validateBackup, serializeBackup } from './lib/backup';
 import { AISettings } from './components/AISettings';
+import { SpeechLab } from './components/SpeechLab';
 import { VoiceTrainer } from './components/VoiceTrainer';
 import { TodayTab } from './tabs/TodayTab';
 import { LibraryTab } from './tabs/LibraryTab';
@@ -344,6 +345,8 @@ export function App() {
           learned={Object.keys(s.cards).length}
           total={s.phrases.length}
         />
+      ) : tab === 'Speech Lab' ? (
+        <SpeechLab />
       ) : tab === 'Голос' ? (
         <VoiceTrainer phrases={german} />
       ) : tab === 'Настройки ИИ' ? (
