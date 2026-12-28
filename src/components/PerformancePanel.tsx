@@ -4,7 +4,7 @@ const events=new EventTarget();
 let workers=0;
 let cacheBytes:number|undefined;
 const heap=()=> (performance as Performance & {memory?:{usedJSHeapSize:number}}).memory?.usedJSHeapSize;
-type Row={engine:string,event:string,time:string,heapBytes?:number,workers:number,loadMs?:number,initMs?:number,ms?:number,rtf?:number,hitBytes?:number,downloadBytes?:number};
+type Row={totalMs?:number,reused?:boolean,wasmBytes?:number,engine:string,event:string,time:string,heapBytes?:number,workers:number,loadMs?:number,initMs?:number,ms?:number,rtf?:number,hitBytes?:number,downloadBytes?:number};
 const history:Row[]=[];
 const key='speech-lab-metrics-v1';
 try{const rows=JSON.parse(sessionStorage.getItem(key)||'[]');if(Array.isArray(rows))history.push(...rows.slice(0,60))}catch{}
@@ -17,8 +17,8 @@ function log(engine:string,event:string,metrics:Partial<Row>={}){
 }
 export function inference(engine:string,data:any){
  if(data.error){log(engine,'Ошибка');return}
- const {initMs,ms,scoreMs,rtf}=data;
- log(engine,'Обработка',{initMs,ms:ms??scoreMs,rtf});
+ const {initMs,ms,scoreMs,rtf,totalMs,reused,wasmBytes}=data;
+ log(engine,'Обработка',{totalMs,reused,wasmBytes,initMs,ms:ms??scoreMs,rtf});
 }
 export function trackWorker(engine:string,w:Worker){
  const stop=w.terminate.bind(w);
@@ -79,6 +79,8 @@ export function PerformancePanel(){
  <p>RTF меньше 1 означает обработку быстрее длительности звука. В отчёте до 60 событий без аудио и текста.</p>
  {history.slice(0,8).map((r,i)=><p key={i}><b>{r.engine} · {r.event}</b> · JS {mib(r.heapBytes)}
  {r.loadMs!=null&&<><br/>Загрузка и проверка {Math.round(r.loadMs)} мс · из кэша {mib(r.hitBytes)} · получено {mib(r.downloadBytes)}</>}
+ {r.totalMs!=null&&<><br/>До результата {Math.round(r.totalMs)} мс {r.reused?'· повторное использование':''}</>}
+ {r.wasmBytes!=null&&<><br/>Линейная память WASM {mib(r.wasmBytes)}</>}
  {r.initMs!=null&&<><br/>Инициализация {Math.round(r.initMs)} мс</>}
  {r.ms!=null&&<><br/>Обработка {Math.round(r.ms)} мс · RTF {r.rtf?.toFixed(3)}</>}</p>)}
  </details>

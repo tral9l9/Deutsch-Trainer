@@ -8,7 +8,7 @@ export function VadProbe({recording}:{recording?:Blob}){
  const abort=useRef<AbortController|null>(null);
  useEffect(()=>()=>{abort.current?.abort();active.current?.terminate()},[]);
  async function run(){
- B(true);const ctl=new AbortController();abort.current=ctl;const urls:string[]=[];let timer:ReturnType<typeof setTimeout>|undefined;
+ const started=performance.now();B(true);const ctl=new AbortController();abort.current=ctl;const urls:string[]=[];let timer:ReturnType<typeof setTimeout>|undefined;
  try{
  const get=await modelFiles('vad','speech-lab-vad-v1.12.20',ctl.signal);
  for(const n of names){S('Загрузка / проверка '+n);urls.push(URL.createObjectURL(await get(n)))}
@@ -17,7 +17,7 @@ export function VadProbe({recording}:{recording?:Blob}){
  const off=new OfflineAudioContext(1,Math.ceil(a.duration*16000),16000),src=off.createBufferSource();src.buffer=a;src.connect(off.destination);src.start();const speech=(await off.startRendering()).getChannelData(0);const samples=new Float32Array(speech.length+16000);samples.set(speech);
  const code=`onmessage=async({data:d})=>{try{const bytes=await(await fetch(d.paths[3])).arrayBuffer();self.Module={locateFile:p=>p.endsWith('.wasm')?d.paths[2]:d.paths[3],getPreloadedPackage:()=>bytes,onRuntimeInitialized:()=>{let vad;try{const begin=performance.now();vad=createVad(Module);const start=performance.now();if(!vad.handle)throw Error('VAD init');const segments=[];const drain=()=>{while(!vad.isEmpty()){const s=vad.front();segments.push({startSeconds:s.start/16000,durationSeconds:s.samples.length/16000});vad.pop()}};for(let i=0;i<d.samples.length;i+=512){vad.acceptWaveform(d.samples.subarray(i,i+512));drain()}vad.flush();drain();const ms=performance.now()-start;postMessage({segments,ms,initMs:start-begin,rtf:ms/((d.samples.length-16000)/16)})}catch(e){postMessage({error:String(e)})}finally{if(vad?.handle)vad.free()}}};importScripts(d.paths[0],d.paths[1])}catch(e){postMessage({error:String(e)})}}`;
  if(ctl.signal.aborted)throw Error('Cancelled');const u=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));urls.push(u);const w=trackWorker('VAD',new Worker(u));active.current=w;
- const result=await new Promise((resolve,reject)=>{ctl.signal.addEventListener('abort',()=>reject(Error('Cancelled')),{once:true});timer=setTimeout(()=>reject(Error('VAD timeout')),90000);w.onmessage=e=>e.data.error?reject(Error(e.data.error)):resolve(e.data);w.onerror=e=>reject(Error(e.message));w.postMessage({paths:urls.slice(0,4),samples},[samples.buffer])});inference('VAD',result);S(JSON.stringify(result,null,2));
+ const result=await new Promise((resolve,reject)=>{ctl.signal.addEventListener('abort',()=>reject(Error('Cancelled')),{once:true});timer=setTimeout(()=>reject(Error('VAD timeout')),90000);w.onmessage=e=>e.data.error?reject(Error(e.data.error)):resolve(e.data);w.onerror=e=>reject(Error(e.message));w.postMessage({paths:urls.slice(0,4),samples},[samples.buffer])});inference('VAD',{...result as object,totalMs:performance.now()-started});S(JSON.stringify(result,null,2));
  }catch(e){S(String(e))}finally{clearTimeout(timer);active.current?.terminate();active.current=null;urls.forEach(URL.revokeObjectURL);B(false)}
  }
  return <section><h3>Silero VAD</h3><button disabled={busy||!recording} onClick={run}>Найти речевые сегменты записи</button><button disabled={busy} onClick={async()=>{await caches.delete('speech-lab-vad-v1.12.20');invalidate();S('Кэш удалён')}}>Удалить кэш VAD</button><pre>{status}</pre></section>

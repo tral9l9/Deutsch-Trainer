@@ -116,6 +116,21 @@ jobs:
               if(engine==='pron')await page.getByRole('button',{name:'Загрузить Pronunciada и тестовую фразу'}).click();
               await page.getByRole('button',{name:button,exact:true}).click({timeout:180000});
               await page.waitForFunction(e=>{const p=[...document.querySelectorAll('pre')].at(-1);try{const j=JSON.parse(p.textContent);return !j.error&&(e==='vad'?j.segments?.length>0:e==='asr'?j.text?.length>0:Number.isFinite(j.result?.prob))}catch{return false}},engine,{timeout:180000});
+              if(engine==='asr'||engine==='pron'){
+                const result=()=>page.locator('section section pre').evaluate(p=>JSON.parse(p.textContent));
+                const first=await result();
+                await record();
+                await page.getByRole('button',{name:button,exact:true}).click();
+                await page.waitForFunction(()=>{try{return JSON.parse(document.querySelector('section section pre').textContent).reused===true}catch{return false}},null,{timeout:30000});
+                const next=await result();
+                console.log('REUSE',engine,first.totalMs,next.totalMs,next.wasmBytes);
+                if(next.initMs!==0||!(next.ms>=0||next.scoreMs>=0)||!(next.totalMs>0))throw Error('Missing timing');
+                if(engine==='asr'){
+                  await page.waitForFunction(()=>!document.body.innerText.includes('Выгрузить Whisper сейчас'),null,{timeout:22000});
+                  await page.waitForTimeout(300);
+                  if(page.workers().length)throw Error('Worker remained after timeout');
+                }
+              }
               await page.locator('select').filter({has:page.locator('option[value="tts"]')}).selectOption('');
             });
             await context.setOffline(true);
