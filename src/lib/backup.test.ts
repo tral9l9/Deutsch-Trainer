@@ -1,0 +1,1 @@
+import{test,expect}from'vitest';import{validateBackup}from'./backup';const base={phrases:[],events:[],cards:{},limits:[10,100],light:false};test('backup strips unrelated secrets',()=>{expect(validateBackup({...base,apiKey:'secret'})).toEqual(base)});test('invalid limits rejected',()=>{expect(()=>validateBackup({...base,limits:[-1,100]})).toThrow()});
