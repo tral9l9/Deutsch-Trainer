@@ -1,0 +1,1 @@
+import{test,expect}from'vitest';import{encodePCM,decodePCM}from'./pcm';test('PCM roundtrip and resample',()=>{const a=decodePCM(encodePCM(new Float32Array([-1,0,1,0]),48000,24000));expect(a.length).toBe(2);expect(a[0]).toBe(-1);expect(a[1]).toBeCloseTo(1,3)})
