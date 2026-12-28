@@ -1,0 +1,62 @@
+name: Speech Lab German ASR
+on:
+  push:
+    branches: [feature/speech-lab]
+    paths: ['.github/workflows/german-asr.yml']
+  workflow_dispatch:
+jobs:
+  asr:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Download compatible runtime and multilingual model
+        run: |
+          set -eux
+          mkdir runtime model
+          curl -fL --retry 2 https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.12.20/sherpa-onnx-wasm-simd-1.12.20-vad-asr-en-whisper_tiny.tar.bz2 -o runtime.tar.bz2
+          curl -fL --retry 2 https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-tiny.tar.bz2 -o model.tar.bz2
+          sha256sum *.tar.bz2 | tee hashes.txt
+          tar -xf runtime.tar.bz2 -C runtime
+          tar -xf model.tar.bz2 -C model
+          find runtime model -type f
+          mkdir web
+          find runtime -type f -name 'sherpa-onnx*' -exec cp {} web/ \\;
+          find model -name '*encoder.int8.onnx' -exec cp {} web/encoder.onnx \\;
+          find model -name '*decoder.int8.onnx' -exec cp {} web/decoder.onnx \\;
+          find model -name '*tokens.txt' -exec cp {} web/tokens.txt \\;
+          test -s web/encoder.onnx && test -s web/decoder.onnx && test -s web/tokens.txt
+          sudo apt-get update -qq
+          sudo apt-get install -y espeak-ng
+          espeak-ng -v de -w web/sample.wav 'Kannst du mir kurz helfen?'
+          echo '<title>German ASR</title>' > web/index.html
+          npm install --no-save playwright@1.66.1
+          npx playwright install --with-deps chromium
+      - name: Real German recognition in Chromium
+        run: |
+          python3 -m http.server 8765 --directory web &
+          node --input-type=module <<'JS'
+          import {chromium} from 'playwright';
+          import {writeFile} from 'node:fs/promises';
+          const browser=await chromium.launch();
+          try{
+          const page=await browser.newPage();
+          page.on('console',m=>console.log(m.text()));
+          await page.goto('http://127.0.0.1:8765/');
+          const report=await page.evaluate(async()=>{
+            const ctx=new AudioContext();const a=await ctx.decodeAudioData(await(await fetch('sample.wav')).arrayBuffer());await ctx.close();
+            const off=new OfflineAudioContext(1,Math.ceil(a.duration*16000),16000);const s=off.createBufferSource();s.buffer=a;s.connect(off.destination);s.start();const samples=(await off.startRendering()).getChannelData(0);
+            const base=location.href;
+            const code=`onmessage=async({data:samples})=>{try{const base=${JSON.stringify(base)};const files=await Promise.all(['encoder.onnx','decoder.onnx','tokens.txt'].map(async n=>new Uint8Array(await(await fetch(base+n)).arrayBuffer())));self.Module={locateFile:p=>base+p,onAbort:e=>postMessage({error:String(e)}),onRuntimeInitialized:()=>{try{const fs=Module.FS||(typeof FS!=='undefined'?FS:null);if(!fs)throw Error('FS unavailable');['encoder.onnx','decoder.onnx','tokens.txt'].forEach((n,i)=>fs.writeFile('/de-'+n,files[i]));const t=performance.now();const r=new OfflineRecognizer({modelConfig:{tokens:'/de-tokens.txt',numThreads:1,provider:'cpu',whisper:{encoder:'/de-encoder.onnx',decoder:'/de-decoder.onnx',language:'de',task:'transcribe'}}},Module);if(!r.handle)throw Error('Recognizer initialization failed');const initMs=performance.now()-t;const stream=r.createStream();stream.acceptWaveform(16000,samples);const start=performance.now();r.decode(stream);const result=r.getResult(stream);const ms=performance.now()-start;stream.free();r.free();postMessage({result,initMs,ms,rtf:ms/(samples.length/16)})}catch(e){postMessage({error:String(e)})}}};importScripts(base+'sherpa-onnx-asr.js',base+'sherpa-onnx-wasm-main-vad-asr.js')}catch(e){postMessage({error:String(e)})}}`;
+            const url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));const w=new Worker(url);try{return await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('ASR timeout')),180000);w.onmessage=e=>{clearTimeout(timer);e.data.error?reject(Error(e.data.error)):resolve(e.data)};w.onerror=e=>{clearTimeout(timer);reject(Error(e.message))};w.postMessage(samples)})}finally{w.terminate();URL.revokeObjectURL(url)}
+          });
+          console.log(JSON.stringify(report));await writeFile('asr-report.json',JSON.stringify(report,null,2));
+          const text=report.result.text.toLowerCase();if(!text.includes('helfen')||!text.includes('kurz'))throw Error('German recognition mismatch: '+text);
+          }finally{await browser.close()}
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: german-asr-report
+          path: |
+            hashes.txt
+            asr-report.json
