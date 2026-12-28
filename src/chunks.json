@@ -1,0 +1,66 @@
+[
+  {
+    "id": "chunk-1",
+    "tag": "ob",
+    "ru": "Я понятия не имею, | придёт ли она сегодня.",
+    "de": "Ich habe keine Ahnung, ob | sie heute kommt.",
+    "rule": "После ob спрягаемый глагол стоит в конце придаточного.",
+    "distractors": []
+  },
+  {
+    "id": "chunk-2",
+    "tag": "dass",
+    "ru": "Я думаю, что | он уже дома.",
+    "de": "Ich denke, dass | er schon zu Hause ist.",
+    "rule": "После dass спрягаемый глагол стоит в конце.",
+    "distractors": []
+  },
+  {
+    "id": "chunk-3",
+    "tag": "weil",
+    "ru": "Я останусь дома, потому что | мне нужно работать.",
+    "de": "Ich bleibe zu Hause, weil | ich arbeiten muss.",
+    "rule": "Модальный глагол в придаточном с weil стоит в конце.",
+    "distractors": []
+  },
+  {
+    "id": "chunk-4",
+    "tag": "wenn",
+    "ru": "Позвони мне, когда | у тебя будет время.",
+    "de": "Ruf mich an, wenn | du Zeit hast.",
+    "rule": "После wenn спрягаемый глагол стоит в конце.",
+    "distractors": []
+  },
+  {
+    "id": "chunk-5",
+    "tag": "obwohl",
+    "ru": "Я пойду гулять, хотя | идёт дождь.",
+    "de": "Ich gehe spazieren, obwohl | es regnet.",
+    "rule": "Obwohl вводит уступительное придаточное.",
+    "distractors": []
+  },
+  {
+    "id": "chunk-6",
+    "tag": "wann",
+    "ru": "Ты знаешь, | когда отправляется поезд?",
+    "de": "Weißt du, | wann der Zug abfährt?",
+    "rule": "В косвенном вопросе отделяемая приставка соединяется с глаголом в конце.",
+    "distractors": []
+  },
+  {
+    "id": "chunk-7",
+    "tag": "wo",
+    "ru": "Можешь сказать мне, | где находится вокзал?",
+    "de": "Kannst du mir sagen, | wo der Bahnhof ist?",
+    "rule": "Косвенный вопрос сохраняет вопросительное слово и конечную позицию глагола.",
+    "distractors": []
+  },
+  {
+    "id": "chunk-8",
+    "tag": "warum",
+    "ru": "Я не понимаю, | почему он не звонит.",
+    "de": "Ich verstehe nicht, | warum er nicht anruft.",
+    "rule": "В косвенном вопросе warum спрягаемый глагол стоит в конце.",
+    "distractors": []
+  }
+]
