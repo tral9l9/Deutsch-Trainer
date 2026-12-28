@@ -29,7 +29,8 @@ type Store = {
   light: boolean;
   resume?: { ids:string[]; index:number; kind:Activity|'correction'|null; correct:number };
 };
-const db = new Dexie('fluency-v1');
+const kern = new URLSearchParams(window.location.search).get('base') === 'kern';
+const db = new Dexie(kern ? 'fluency-kern-1000-v1' : 'fluency-v1');
 db.version(1).stores({ state: 'id' });
 const defaults: Store = {
   phrases: deck.map((c) => ({
@@ -75,18 +76,30 @@ export function App() {
   const [speed, Speed] = useState(() => Math.max(0.7, Math.min(1.2, Number(readSpeed()) || 0.9)));
   useEffect(() => {
     let alive = true;
-    db.table('state')
-      .get('main')
-      .then((v) => {
+    async function openBase() {
+      const v = await db.table('state').get('main');
+      let initial = defaults;
+      if (kern) {
+        const response = await fetch(import.meta.env.BASE_URL + 'Kern-1000.json');
+        if (!response.ok) throw Error('Kern-1000: HTTP ' + response.status);
+        const phrases: Phrase[] = await response.json();
+        if (!Array.isArray(phrases) || !phrases.length || phrases.some(p => !p.id?.startsWith('kern-') || !p.de || !p.ru) || new Set(phrases.map(p=>p.id)).size !== phrases.length) throw Error('Некорректная база Kern-1000');
+        initial = {...defaults, phrases};
+      }
+      return {v, initial};
+    }
+    openBase()
+      .then(({v, initial}) => {
         if (!alive) return;
         if (v)
           S({
             ...v.value,
             phrases: [
-              ...new Map<string,Phrase>([...defaults.phrases,...v.value.phrases].map((p:Phrase)=>[p.id,p])).values(),
+              ...new Map<string,Phrase>([...initial.phrases,...v.value.phrases].map((p:Phrase)=>[p.id,p])).values(),
             ],
           });
-        const saved=readSession(v?.value?.resume, v?.value?.phrases || defaults.phrases);
+        else S(initial);
+        const saved=readSession(v?.value?.resume, v?.value?.phrases || initial.phrases);
         if(saved){Q(saved.list);I(saved.index);setPractice(saved.kind);setPracticeCorrect(saved.correct);}
         R(true);
       })
@@ -217,7 +230,7 @@ export function App() {
       const a = document.createElement('a');
       const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
       a.href = url;
-      a.download = 'fluency-backup.json';
+      a.download = kern ? 'kern-1000-backup.json' : 'fluency-backup.json';
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       M('Резервная копия без настроек ИИ сохранена');
@@ -230,6 +243,7 @@ export function App() {
       const text = await file.text();
       if (file.name.toLowerCase().endsWith('.json')) {
         const v = validateBackup(JSON.parse(text));
+        if (v.phrases.some(p=>String(p.id).startsWith('kern-')) !== kern) throw Error('Резервная копия другой учебной базы');
         S(v as unknown as Store);
         Q([]);
         I(0);
@@ -334,7 +348,10 @@ export function App() {
           />
         )
       ) : tab === 'База' ? (
+        <>
+          <label>Учебная база<select aria-label="Учебная база" value={kern?'kern':'main'} onChange={e=>{window.location.href=import.meta.env.BASE_URL+(e.target.value==='kern'?'?base=kern':'')}}><option value="main">Основная база</option><option value="kern">Kern-1000</option></select></label>
         <LibraryTab cards={s.cards} events={s.events} onBulk={async items=>{const map=new Map(items.map(p=>[p.id,p]));const next={...s,phrases:s.phrases.map(p=>map.get(p.id)||p)};await persist(next);persisted.current=next;S(next)}} key={shared?.nonce||'library'} shared={shared} onSharedConsumed={()=>setShared(undefined)} phrases={s.phrases} speak={speak} onSave={async p=>{const next={...s,phrases:s.phrases.some(x=>x.id===p.id)?s.phrases.map(x=>x.id===p.id?p:x):[...s.phrases,p]};await persist(next);persisted.current=next;S(next)}} onStudy={list=>begin(queue(list,s.cards,Math.max(0,s.limits[0]-newUsed),Math.max(0,s.limits[1]-oldUsed)))} />
+        </>
       ) : tab === 'Прогресс' ? (
         <ProgressTab
           cards={s.cards}

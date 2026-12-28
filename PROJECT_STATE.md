@@ -104,3 +104,7 @@ Feature ec183b0, CI 52304838442 passed. Event-driven metrics, last 60 events in 
 
 ### 2026-12-28 — Speech Lab bounded reuse
 Phone report v1 (31 events): three Whisper initializations 1.64–1.71 s, Pronunciada 2.86 s, constant 10000000 JS heap reading cannot measure device RAM. Feature dd43635, CI 52308615483 passed 47 unit tests and four engines online/offline reload. New synthetic recordings in Chromium, elapsed button-to-result first vs immediate repeat (ms): Whisper 2402.8 / 1064.9, Pronunciada 1502.9 / 347.1. Different recordings and initial loads; no claim of device gains. Whisper 512 MiB WASM linear memory, combined sampled browser RSS peak 1539 MiB. Drop in-memory ASR files after session creation. Worker idle limits ASR/Pron 15 s, TTS 30 s, hidden page unload. ASR idle termination and repeat use tested. Next: physical phone repeat tests including rapid switching, thermal and memory behavior. No dictionary, FSRS or native changes.
+
+## Kern-1000 — независимая база
+- App.tsx: выбор через ?base=kern, отдельная IndexedDB fluency-kern-1000-v1, загрузка public/Kern-1000.json. Основной deck.json не изменён.
+- JSON подготовлен локально; требуется загрузка в ветку feature/kern-1000, затем сборка и проверка упражнений, FSRS, офлайн и резервных копий. Не публиковать до проверки.
