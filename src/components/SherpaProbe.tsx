@@ -16,7 +16,7 @@ export function SherpaProbe(){
  let tts; self.onmessage=async({data:d})=>{try{
  if(d.type==='init'){
  const start=performance.now();const data=await (await fetch(d.paths[3])).arrayBuffer();
- self.Module={locateFile:p=>p.endsWith('.wasm')?d.paths[2]:p.endsWith('.data')?d.paths[3]:p,getPreloadedPackage:()=>data,onAbort:e=>self.postMessage({error:String(e)}),onRuntimeInitialized:()=>{try{tts=createOfflineTts(Module);self.postMessage({ready:true,initMs:performance.now()-start})}catch(e){self.postMessage({error:String(e)})}}};
+ self.Module={locateFile:p=>p.endsWith('.wasm')?d.paths[2]:p.endsWith('.data')?d.paths[3]:p,getPreloadedPackage:()=>data,onAbort:e=>self.postMessage({error:String(e)}),onRuntimeInitialized:()=>{try{tts=createOfflineTts(Module,{offlineTtsModelConfig:{offlineTtsVitsModelConfig:{model:'/de_DE-thorsten_emotional-medium.onnx',tokens:'/tokens.txt',dataDir:'/espeak-ng-data',noiseScale:0.667,noiseScaleW:0.8,lengthScale:1},numThreads:1,debug:0,provider:'cpu'},maxNumSentences:1});self.postMessage({ready:true,initMs:performance.now()-start})}catch(e){self.postMessage({error:String(e)})}}};
  importScripts(d.paths[0],d.paths[1]);
  }else{
  const start=performance.now();const a=tts.generate({text:d.text,sid:0,speed:1});const ms=performance.now()-start;
