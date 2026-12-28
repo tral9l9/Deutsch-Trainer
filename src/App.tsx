@@ -230,7 +230,7 @@ export function App() {
       const a = document.createElement('a');
       const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
       a.href = url;
-      a.download = 'fluency-backup.json';
+      a.download = kern ? 'kern-1000-backup.json' : 'fluency-backup.json';
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       M('Резервная копия без настроек ИИ сохранена');
@@ -243,6 +243,7 @@ export function App() {
       const text = await file.text();
       if (file.name.toLowerCase().endsWith('.json')) {
         const v = validateBackup(JSON.parse(text));
+        if (v.phrases.some(p=>String(p.id).startsWith('kern-')) !== kern) throw Error('Резервная копия другой учебной базы');
         S(v as unknown as Store);
         Q([]);
         I(0);
