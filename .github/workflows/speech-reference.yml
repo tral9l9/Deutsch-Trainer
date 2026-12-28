@@ -68,6 +68,47 @@ jobs:
             console.log(JSON.stringify(report));
           } finally {scorer.free()}
           JS
+      - name: German vowel contrast experiment
+        run: |
+          cd /tmp/speech-reference
+          python - <<'PY'
+          import json, subprocess, wave, numpy as np
+          from math import gcd
+          from scipy.signal import resample_poly
+          from pronunciada.core import phones_for
+          pairs=[('ue-long','Die Tür ist offen.','Die Tour ist offen.'),('ue-short','Wir müssen los.','Wir mussen los.'),('oe-long','Das ist schön.','Das ist schon.'),('oe-short','Ich möchte trinken.','Ich mochte trinken.'),('ae-long','Bis später.','Bis spater.'),('ae-short','Meine Hände sind kalt.','Meine Hande sind kalt.'),('au','Ich brauche das.','Ich bräuche das.'),('aeu','Ich muss aufräumen.','Ich muss aufraumen.'),('eu','Was machst du heute?','Was machst du haute?')]
+          for key,expected,contrast in pairs:
+              with open(key+'.json','w') as f: json.dump(phones_for(expected,'de'),f,ensure_ascii=False)
+              for kind,phrase in [('reference',expected),('contrast',contrast)]:
+                  stem=key+'-'+kind
+                  subprocess.run(['espeak-ng','-v','de','-w',stem+'.wav',phrase],check=True)
+                  with wave.open(stem+'.wav') as w:
+                      rate=w.getframerate()
+                      a=np.frombuffer(w.readframes(w.getnframes()),dtype='<i2').astype(np.float32)/32768
+                  g=gcd(rate,16000)
+                  resample_poly(a,16000//g,rate//g).astype('<f4').tofile(stem+'.f32')
+          with open('vowel-pairs.json','w') as f: json.dump(pairs,f,ensure_ascii=False)
+          PY
+          node --input-type=module <<'JS'
+          import {createScorer} from 'pronunciada';
+          import {readFile,writeFile} from 'node:fs/promises';
+          const scorer=await createScorer({lang:'de',model:await readFile('model.onnx'),bundle:await readFile('pronunciada-de.bin')});
+          const reports=[];
+          try {
+            for(const [key,expected,contrast] of JSON.parse(await readFile('vowel-pairs.json','utf8'))){
+              const target=JSON.parse(await readFile(key+'.json','utf8'));
+              const row={key,expected,contrast};
+              for(const kind of ['reference','contrast']){
+                const b=await readFile(key+'-'+kind+'.f32');
+                const samples=new Float32Array(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength));
+                row[kind]=scorer.score(samples,target);
+              }
+              reports.push(row);
+              console.log(JSON.stringify(row));
+            }
+          } finally {scorer.free()}
+          await writeFile('vowel-report.json',JSON.stringify(reports,null,2));
+          JS
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -78,3 +119,7 @@ jobs:
             /tmp/speech-reference/sample.wav
             /tmp/speech-reference/hashes.txt
             /tmp/speech-reference/sizes.txt
+            /tmp/speech-reference/vowel-report.json
+            /tmp/speech-reference/vowel-pairs.json
+            /tmp/speech-reference/*-reference.wav
+            /tmp/speech-reference/*-contrast.wav
