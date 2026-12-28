@@ -1,0 +1,33 @@
+name: Speech Lab Sherpa asset verification
+on:
+  push:
+    branches: [feature/speech-lab]
+    paths: ['.github/workflows/sherpa-reference.yml']
+  workflow_dispatch:
+jobs:
+  assets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Download pinned upstream WASM packages
+        run: |
+          set -euo pipefail
+          mkdir -p sherpa-report
+          cd sherpa-report
+          base=https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.12.20
+          for name in sherpa-onnx-wasm-simd-1.12.20-vits-piper-de_DE-thorsten_emotional-medium sherpa-onnx-wasm-simd-v1.12.20-vad; do
+            curl --fail --location --retry 2 "$base/$name.tar.bz2" -o "$name.tar.bz2"
+            sha256sum "$name.tar.bz2" | tee -a hashes.txt
+            wc -c "$name.tar.bz2" | tee -a sizes.txt
+            mkdir "$name"
+            tar -xjf "$name.tar.bz2" -C "$name"
+            du -sb "$name" | tee -a sizes.txt
+            find "$name" -type f -printf '%s %p\n' | sort -n | tee -a inventory.txt
+            find "$name" -name '*.wasm' -exec sha256sum {} + | tee -a hashes.txt
+            test -n "$(find "$name" -name '*.wasm' -print -quit)"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sherpa-asset-report
+          path: sherpa-report/*.txt
