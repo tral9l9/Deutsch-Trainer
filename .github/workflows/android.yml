@@ -1,9 +1,6 @@
 name: Build Android APK
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ['src/**','native/**','scripts/prepare-android.mjs','capacitor.config.ts','package.json','vite.config.ts','.github/workflows/android.yml']
 permissions:
   contents: read
 jobs:
