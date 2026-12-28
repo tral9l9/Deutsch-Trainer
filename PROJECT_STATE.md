@@ -105,3 +105,6 @@ Reference run 52288416641 succeeded at ec563f7. German synthetic eSpeak fixture,
 
 ### Vowel contrast experiment
 CI 52289140903 at 9c055ba succeeded (18 synthetic recordings, 9 pairs). Target phone prob percentages reference/contrast: Tür 81.9/78.8; müssen 83.8/39.5; schön 99.7/11.9; möchte 99.3/5.3; später 76.3/8.9; Hände 99.3/86.8; brauche 97.5/56.0; aufräumen 98.3/60.0; heute 96.4/45.0. All nine target phone scores decreased; word scores decreased in seven, increased for Tür and Hände. Synthetic spelling contrasts not verified acoustically; no human accuracy claim. Do not use global word prob as sole feedback. Workflow overwrites contrast text with result; preserve separate field in future. No rerun needed for these results.
+
+### Sherpa browser checkpoint
+Asset run 52290717580 succeeded: TTS archive 83082987 bytes, unpacked 106616908; VAD archive 3039762, unpacked 11161721. Archive hashes pinned in sherpa-reference.yml. Chromium run 52290922627 failed with null function and initialization timeout; root cause unconfirmed. Worker retry deb9d2e adds explicit asset URLs and diagnostics. Local file-based SherpaProbe and shared microphone recording added through 675fbee; not yet validated or deployed. Upstream v1.12.20 TTS CMake sets INITIAL_MEMORY=512MB, not measured RSS. Further synthetic phonetic tests deferred by user. No Android or corpus changes.
