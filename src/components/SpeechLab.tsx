@@ -6,7 +6,7 @@ export function SpeechLab(){
  const [url,setUrl]=useState('');
  const recorder=useRef<MediaRecorder|null>(null);
  const stream=useRef<MediaStream|null>(null);
- const timer=useRef<ReturnType<typeof setTimeout>>();
+ const timer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
  const objectUrl=useRef('');
  const alive=useRef(true);
  const generation=useRef(0);
