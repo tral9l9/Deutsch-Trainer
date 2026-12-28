@@ -1,0 +1,9 @@
+import React,{useMemo} from 'react';
+import {ChunkDrill} from '../components/ChunkDrill';
+import {splitChunk,type Chunk} from '../lib/chunks';
+import type {Phrase} from '../lib/parser';
+import {Rating,type Card} from '../lib/fsrs';
+import type {StudyEvent} from '../App';
+function toChunk(p:Phrase):Chunk|null{const x=p as Phrase&Partial<Chunk>;try{splitChunk(p.de);splitChunk(p.ru);return {...p,tag:x.tag||p.verb,distractors:x.distractors||[]}}catch{return null}}
+export function TrainingTab(p:{phrase:Phrase;phrases:Phrase[];index:number;total:number;progress?:Card;events:StudyEvent[];speak:(s:string)=>void;onRate:(g:Rating.Again|Rating.Hard|Rating.Good|Rating.Easy,errors:number)=>void;onAdd:(c:Chunk[])=>void}){const card=useMemo(()=>toChunk(p.phrase),[p.phrase]);const deck=useMemo(()=>p.phrases.map(toChunk).filter((x):x is Chunk=>x!==null),[p.phrases]);return <><div className="eyebrow">{p.index+1} / {p.total}</div>{card?<ChunkDrill key={card.id} card={card} deck={deck} progress={p.progress} speak={p.speak} onRate={p.onRate} onAdd={p.onAdd}/>:<LegacyDrill key={p.phrase.id} phrase={p.phrase} speak={p.speak} onRate={p.onRate}/>}<div className="marks">{p.events.filter(e=>e.id===p.phrase.id).slice(-30).map((e,i)=><i key={i} className={e.ok?'good':'bad'}/>)}</div></>}
+function LegacyDrill({phrase,speak,onRate}:{phrase:Phrase;speak:(s:string)=>void;onRate:(g:Rating.Again|Rating.Hard|Rating.Good|Rating.Easy,errors:number)=>void}){const [show,S]=React.useState(false);return <section><h2>{phrase.ru}</h2>{show?<><p>{phrase.de}</p><button onClick={()=>speak(phrase.de)}>Прослушать</button>{([['Снова',Rating.Again],['Трудно',Rating.Hard],['Хорошо',Rating.Good],['Легко',Rating.Easy]] as const).map(([label,g])=><button key={g} onClick={()=>onRate(g,g===Rating.Again?1:0)}>{label}</button>)}</>:<button onClick={()=>S(true)}>Показать ответ</button>}<small>Карточка без разделителя: режим самостоятельного воспроизведения.</small></section>}

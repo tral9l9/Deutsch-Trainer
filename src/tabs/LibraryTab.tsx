@@ -1,0 +1,3 @@
+import React,{useState} from 'react';
+import type {Phrase} from '../lib/parser';
+export function LibraryTab({phrases,speak}:{phrases:Phrase[];speak:(s:string)=>void}){const [search,S]=useState('');const found=phrases.filter(x=>(x.de+' '+x.ru).toLowerCase().includes(search.trim().toLowerCase()));return <><h2>Библиотека · {phrases.length}</h2><input aria-label="Поиск" placeholder="Поиск DE / RU" value={search} onChange={e=>S(e.target.value)}/><p>Найдено: {found.length}</p>{found.map(x=><section key={x.id}><b>{x.de.replace('|','')}</b><p>{x.ru.replace('|','')}</p><small>{x.rule}</small><button onClick={()=>speak(x.de.replace('|',''))}>♫ Прослушать</button></section>)}</>}
