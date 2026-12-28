@@ -61,6 +61,19 @@ jobs:
           const text=report.result.text.toLowerCase();if(!text.includes('helfen')||!text.includes('kurz'))throw Error('German recognition mismatch: '+text);
           }finally{await browser.close()}
           JS
+      - name: Package optional German ASR assets
+        run: |
+          mkdir -p speech-models/asr
+          cp web/sherpa-onnx-asr.js web/sherpa-onnx-wasm-main-vad-asr.{js,wasm,data} web/{encoder.onnx,decoder.onnx,tokens.txt} speech-models/asr/
+          python3 - <<'PY'
+          import pathlib,hashlib,json
+          p=pathlib.Path('speech-models/asr')
+          (p/'manifest.json').write_text(json.dumps({f.name:hashlib.file_digest(f.open('rb'),'sha256').hexdigest() for f in p.iterdir()}))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: german-asr-assets
+          path: speech-models/
       - uses: actions/upload-artifact@v4
         if: always()
         with:
