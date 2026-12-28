@@ -1,0 +1,15 @@
+Speech Lab · Deutsch Trainer
+https://github.com/tral9l9/Deutsch-Trainer/tree/feature/speech-lab
+Sherpa-ONNX 1.12.20, k2-fsa (Apache 2.0). Original sources and WASM build scripts:
+https://github.com/k2-fsa/sherpa-onnx/tree/v1.12.20
+ASR skips the supplied English data loader at runtime. German transcription uses OpenAI Whisper tiny multilingual, INT8 via Sherpa.
+https://github.com/openai/whisper/blob/main/LICENSE
+Silero VAD (MIT) https://github.com/snakers4/silero-vad/blob/master/LICENSE
+ONNX Runtime https://github.com/microsoft/onnxruntime/blob/main/LICENSE
+Thorsten Müller, de_DE-thorsten_emotional-medium https://huggingface.co/Thorsten-Voice/Piper
+eSpeak NG (GPL v3+) sources https://github.com/espeak-ng/espeak-ng
+Pronunciada 1.6.0, German bundle and quantized ZIPA by Pronunciada.
+https://github.com/moglearn/pronunciada/blob/main/docs/LICENSING.md
+ZIPA by Zhu et al. https://github.com/lingjzhu/zipa CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+German lexicon via ipa-dict (MIT) https://github.com/open-dict-data/ipa-dict

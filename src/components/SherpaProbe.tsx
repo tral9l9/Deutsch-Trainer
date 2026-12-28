@@ -1,9 +1,10 @@
+import {modelFiles} from './modelFiles';
 import React,{useEffect,useRef,useState} from 'react';
 
 const phrase='Kannst du mir kurz helfen?';
 const names=['sherpa-onnx-tts.js','sherpa-onnx-wasm-main-tts.js','sherpa-onnx-wasm-main-tts.wasm','sherpa-onnx-wasm-main-tts.data'];
 export function SherpaProbe(){
- const [files,F]=useState<File[]>([]),[text,T]=useState(phrase),[status,S]=useState('Выберите файлы'),[audio,A]=useState(''),[busy,B]=useState(false),[ready,Q]=useState(false);
+ const [text,T]=useState(phrase),[status,S]=useState(''),[audio,A]=useState(''),[busy,B]=useState(false),[ready,Q]=useState(false);
  const worker=useRef<Worker|null>(null),urls=useRef<string[]>([]),audioUrl=useRef(''),timer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
  const controller=useRef<AbortController|null>(null);
  function close(){controller.current?.abort();clearTimeout(timer.current);worker.current?.terminate();worker.current=null;urls.current.forEach(URL.revokeObjectURL);urls.current=[];Q(false);B(false)}
@@ -12,27 +13,17 @@ export function SherpaProbe(){
  async function start(){
  close();const ctl=new AbortController();controller.current=ctl;B(true);S('Инициализация WASM');
  try{
- const cache=await caches.open('speech-lab-thorsten-v1.12.20');
- const base=new URL(import.meta.env.BASE_URL+'speech-models/thorsten/',location.origin);
- const manifestUrl=new URL('manifest.json',base).href;
- const get=async(url:string)=>{const hit=await cache.match(url);if(hit)return hit;const response=await fetch(url,{cache:'no-store',signal:ctl.signal});if(!response.ok)throw Error('HTTP '+response.status+' '+url);return response};
- const manual=names.every(n=>files.some(f=>f.name===n));
- const manifest=manual?null:await (await get(manifestUrl)).json();
+ const get=await modelFiles('thorsten','speech-lab-thorsten-v1.12.20',ctl.signal);
  const paths:string[]=[];
  for(const n of names){
  S('Загрузка / проверка '+n);
- const url=new URL(n,base).href;
- const response=manual?null:await get(url);
- const f=manual?files.find(x=>x.name===n)!:await response!.blob();
- if(!manual){const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await f.arrayBuffer()))).map(x=>x.toString(16).padStart(2,'0')).join('');if(hash!==manifest[n])throw Error('SHA-256 mismatch '+n);await cache.put(url,new Response(f));}
- if(ctl.signal.aborted)throw Error('Cancelled');const u=URL.createObjectURL(new Blob([f],{type:n.endsWith('.js')?'text/javascript':n.endsWith('.wasm')?'application/wasm':'application/octet-stream'}));urls.current.push(u);paths.push(u);
+ const url=URL.createObjectURL(await get(n));urls.current.push(url);paths.push(url);
  }
- if(!manual)await cache.put(manifestUrl,new Response(JSON.stringify(manifest)));
  const script=URL.createObjectURL(new Blob([`
  let tts; self.onmessage=async({data:d})=>{try{
  if(d.type==='init'){
- const start=performance.now();const data=await (await fetch(d.paths[3])).arrayBuffer();
- self.Module={locateFile:p=>p.endsWith('.wasm')?d.paths[2]:p.endsWith('.data')?d.paths[3]:p,getPreloadedPackage:()=>data,onAbort:e=>self.postMessage({error:String(e)}),onRuntimeInitialized:()=>{try{tts=createOfflineTts(Module,{offlineTtsModelConfig:{offlineTtsVitsModelConfig:{model:'/de_DE-thorsten_emotional-medium.onnx',tokens:'/tokens.txt',dataDir:'/espeak-ng-data',noiseScale:0.667,noiseScaleW:0.8,lengthScale:1},numThreads:1,debug:0,provider:'cpu'},maxNumSentences:1});self.postMessage({ready:true,initMs:performance.now()-start})}catch(e){self.postMessage({error:String(e)})}}};
+ const start=performance.now();let data=await (await fetch(d.paths[3])).arrayBuffer();
+ self.Module={locateFile:p=>p.endsWith('.wasm')?d.paths[2]:p.endsWith('.data')?d.paths[3]:p,getPreloadedPackage:()=>{const bytes=data;data=null;return bytes},onAbort:e=>self.postMessage({error:String(e)}),onRuntimeInitialized:()=>{try{tts=createOfflineTts(Module,{offlineTtsModelConfig:{offlineTtsVitsModelConfig:{model:'/de_DE-thorsten_emotional-medium.onnx',tokens:'/tokens.txt',dataDir:'/espeak-ng-data',noiseScale:0.667,noiseScaleW:0.8,lengthScale:1},numThreads:1,debug:0,provider:'cpu'},maxNumSentences:1});self.postMessage({ready:true,initMs:performance.now()-start})}catch(e){self.postMessage({error:String(e)})}}};
  importScripts(d.paths[0],d.paths[1]);
  }else{
  const start=performance.now();const a=tts.generate({text:d.text,sid:0,speed:1});const ms=performance.now()-start;
@@ -50,5 +41,5 @@ export function SherpaProbe(){
  timer.current=setTimeout(()=>fail('Тайм-аут инициализации'),120000);w.postMessage({type:'init',paths});
  }catch(e){fail(String(e))}
  }
- return <section><h3>Sherpa TTS · Thorsten</h3><p>Экспериментальный запуск доверенных файлов официального архива v1.12.20. Не загружайте неизвестный JavaScript.</p><a href="https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.12.20/sherpa-onnx-wasm-simd-1.12.20-vits-piper-de_DE-thorsten_emotional-medium.tar.bz2">Архив модели (79 МиБ)</a><input type="file" multiple disabled={busy||ready} onChange={e=>F(Array.from(e.target.files||[]))}/><p>{names.join(', ')}</p><button disabled={busy||ready} onClick={start}>Загрузить движок</button><textarea value={text} maxLength={300} onChange={e=>T(e.target.value)}/><button disabled={!ready||busy||!text.trim()} onClick={()=>{B(true);timer.current=setTimeout(()=>fail('Тайм-аут синтеза'),120000);worker.current?.postMessage({type:'generate',text})}}>Синтезировать</button><button disabled={busy} onClick={close}>Выгрузить модель</button><button disabled={busy||ready} onClick={async()=>{await caches.delete('speech-lab-thorsten-v1.12.20');S('Кэш модели удалён')}}>Удалить кэш модели</button><p role="status">{status}</p>{audio&&<audio controls src={audio}/>}</section>
+ return <section><h3>Sherpa TTS · Thorsten</h3><p>Загрузите голос, затем нажмите «Синтезировать».</p><button disabled={busy||ready} onClick={start}>Загрузить движок</button><textarea value={text} maxLength={300} onChange={e=>T(e.target.value)}/><button disabled={!ready||busy||!text.trim()} onClick={()=>{B(true);timer.current=setTimeout(()=>fail('Тайм-аут синтеза'),120000);worker.current?.postMessage({type:'generate',text})}}>Синтезировать</button><button disabled={busy} onClick={close}>Выгрузить модель</button><button disabled={busy||ready} onClick={async()=>{await caches.delete('speech-lab-thorsten-v1.12.20');S('Кэш модели удалён')}}>Удалить кэш модели</button><p role="status">{status}</p>{audio&&<audio controls src={audio}/>}</section>
 }
