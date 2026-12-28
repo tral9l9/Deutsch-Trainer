@@ -108,3 +108,6 @@ CI 52289140903 at 9c055ba succeeded (18 synthetic recordings, 9 pairs). Target p
 
 ### Sherpa browser checkpoint
 Asset run 52290717580 succeeded: TTS archive 83082987 bytes, unpacked 106616908; VAD archive 3039762, unpacked 11161721. Archive hashes pinned in sherpa-reference.yml. Chromium run 52290922627 failed with null function and initialization timeout; root cause unconfirmed. Worker retry deb9d2e adds explicit asset URLs and diagnostics. Local file-based SherpaProbe and shared microphone recording added through 675fbee; not yet validated or deployed. Upstream v1.12.20 TTS CMake sets INITIAL_MEMORY=512MB, not measured RSS. Further synthetic phonetic tests deferred by user. No Android or corpus changes.
+
+### Speech Lab TTS checkpoint
+CI 52295474679 succeeded: packaged model /de_DE-thorsten_emotional-medium.onnx, /tokens.txt, /espeak-ng-data; Chromium worker init 1950 ms, synthesis 548.7 ms, 31488 samples at 22050 Hz, RTF 0.384236. In-app paths fixed adbd961. Optional same-origin download and Cache Storage added 8f383c5; asset packaging and offline CI pending; no deployment. VAD, ASR, pronunciation auto-download and device verification remain open.
