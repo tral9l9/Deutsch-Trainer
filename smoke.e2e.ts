@@ -13,7 +13,11 @@ test('mobile drill preserves mode and errors, retries and saves history', async 
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto('/Deutsch-Trainer/');
   await page.getByRole('button', { name: 'Начать тренировку ↗' }).click();
+  const settings = page.locator('.study-controls details');
   const mode = page.getByRole('combobox', { name: 'Режим тренировки' });
+  await expect(mode).toHaveCount(0);
+  await settings.locator('summary').click();
+  await expect(mode).toBeVisible();
   await mode.selectOption('tail_given');
   await page.getByRole('button', { name: 'Клавиатура', exact: true }).click();
   const input = page.getByRole('textbox', { name: 'Введи немецкую фразу' });
@@ -42,6 +46,8 @@ test('mobile drill preserves mode and errors, retries and saves history', async 
   await page.locator('.grade-1').click();
   await expect(mode).toHaveCount(1);
   await expect(mode).toHaveValue('tail_given');
+  await settings.locator('summary').click();
+  await expect(mode).toHaveCount(0);
   await expect(page.getByText('Ошибок: 0', { exact: true })).toBeVisible();
   await expect
     .poll(async () =>
@@ -67,6 +73,7 @@ test('mobile drill preserves mode and errors, retries and saves history', async 
   await expect(page.getByRole('button', { name: 'Начать тренировку ↗' })).toBeVisible();
   await expect.poll(() => page.evaluate(() => localStorage.getItem('fluency-drill-mode'))).toBe('tail_given');
   await page.getByRole('button', { name: 'Работа над ошибками' }).click();
+  await settings.locator('summary').click();
   await expect(mode).toHaveValue('tail_given');
   await page.getByText('История ответов', { exact: true }).click();
   await expect(page.locator('.answer-history li')).toContainText('Ошибок: 2 · Подсказок: 1');
