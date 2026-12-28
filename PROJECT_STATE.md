@@ -108,3 +108,6 @@ Phone report v1 (31 events): three Whisper initializations 1.64–1.71 s, Pronun
 ## Kern-1000 — независимая база
 - App.tsx: выбор через ?base=kern, отдельная IndexedDB fluency-kern-1000-v1, загрузка public/Kern-1000.json. Основной deck.json не изменён.
 - JSON подготовлен локально; требуется загрузка в ветку feature/kern-1000, затем сборка и проверка упражнений, FSRS, офлайн и резервных копий. Не публиковать до проверки.
+
+## AI diagnostics
+Gemini models.list with pagination and generateContent filtering; HTTP details, latency and usage in AISettings. Browser key storage remains unencrypted; live API test requires user's key. CI pending.
