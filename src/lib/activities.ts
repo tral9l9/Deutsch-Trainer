@@ -1,3 +1,4 @@
+import {rankSkillTasks} from './skills';
 import { recall, type Card } from './fsrs';
 import type { StudyEvent } from '../App';
 import type { Phrase } from './parser';
@@ -271,7 +272,7 @@ export function chooseTask(
       ];
   const first = (index + history.length) % cycle.length;
   return (
-    [...cycle.slice(first), ...cycle.slice(0, first)].find(
+    rankSkillTasks([...cycle.slice(first), ...cycle.slice(0, first)],history).find(
       (k) => k !== previous && k !== last?.activity && eligible(p, k, pool),
     ) || 'repair'
   );

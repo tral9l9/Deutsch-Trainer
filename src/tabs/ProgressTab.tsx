@@ -1,3 +1,4 @@
+import {skillLabels,skillProfile,type Skill} from '../lib/skills';
 import React from 'react';
 import type { StudyEvent } from '../App';
 import type { Phrase } from '../lib/parser';
@@ -56,6 +57,7 @@ export function ProgressTab({
           </p>
         )}
       </section>
+      <section><h2>Навыки по типам заданий</h2>{Object.entries(skillProfile(events)).map(([k,v])=><div key={k} className="construction-stat"><strong>{skillLabels[k as Skill]}</strong><p>{v.attempts? v.correct+' / '+v.attempts+' без ошибок':'Нет наблюдений'}</p>{v.knownHints>0&&<small>Без ошибок и подсказок: {v.independent} / {v.knownHints}</small>}{v.attempts>0&&v.attempts<5&&<small> · мало данных</small>}</div>)}<small>Результаты конкретных заданий, не оценка CEFR. Устная речь не оценивается: ввод с клавиатуры и распознавание пока не различаются.</small></section>
       <section>
         <h2>Что закрепить</h2>
         {weak.length ? (
