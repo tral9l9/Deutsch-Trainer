@@ -117,3 +117,5 @@ Gemini models.list with pagination and generateContent filtering; HTTP details, 
 - 2026-12-28: CI 52359506516: 13/14 browser tests passed; settings overlay intercepted keyboard clicks. Updated mobile test to close/reopen settings before drill interaction; added explicit close button. Retest pending.
 
 - 2026-12-28: Adjusted drill Russian prompt margins (+6mm top, +10mm bottom), aligned header controls to 44px, widened pause by 10mm and used thicker SVG bars. Narrow screens retain logo mark; CI pending.
+
+- 2026-12-28: Publish 52361011838 failed: 47/47 unit tests, 13/14 browser tests; Focus Mode hid relocated pause button. Keep header accessible in Focus Mode. Close settings before pause in smoke test. Retest pending. npm audit reported 7 vulnerabilities; dependency remediation separate.

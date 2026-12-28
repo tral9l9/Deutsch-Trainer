@@ -355,6 +355,8 @@ test('photo generation sends compressed image to configured Gemini after explici
  await page.getByLabel('Интерфейс обучения',{exact:true}).click();
  await page.getByLabel('Focus Mode').check();
  await expect(page.locator('main')).toHaveClass(/study-focus/);
+ await page.getByRole('button',{name:'Закрыть настройки',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Пауза',exact:true})).toBeVisible();
  await page.getByRole('button',{name:'Пауза',exact:true}).click();
  await expect(page.getByRole('button',{name:/Продолжить тренировку/})).toBeVisible();
  await expect.poll(()=>page.evaluate(async()=>{const db=await new Promise<IDBDatabase>((resolve,reject)=>{const q=indexedDB.open('fluency-v1');q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error)});try{return await new Promise(resolve=>{const q=db.transaction('state').objectStore('state').get('main');q.onsuccess=()=>resolve(q.result?.value?.resume?.index)})}finally{db.close()}})).toBe(0);
