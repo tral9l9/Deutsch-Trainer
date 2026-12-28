@@ -50,6 +50,16 @@ jobs:
               shutil.copyfile(paths[0],target)
               manifest[name]=hashlib.file_digest(target.open('rb'),'sha256').hexdigest()
           (dest/'manifest.json').write_text(json.dumps(manifest,indent=2))
+          dest=pathlib.Path('speech-models/vad')
+          dest.mkdir(parents=True,exist_ok=True)
+          manifest={}
+          for name in ['sherpa-onnx-vad.js','sherpa-onnx-wasm-main-vad.js','sherpa-onnx-wasm-main-vad.wasm','sherpa-onnx-wasm-main-vad.data']:
+              paths=list(root.rglob(name))
+              assert len(paths)==1, paths
+              target=dest/name
+              shutil.copyfile(paths[0],target)
+              manifest[name]=hashlib.file_digest(target.open('rb'),'sha256').hexdigest()
+          (dest/'manifest.json').write_text(json.dumps(manifest,indent=2))
           PY
       - name: Real German TTS in Chromium
         run: |
