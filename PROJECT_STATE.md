@@ -102,3 +102,6 @@ Draft PR #1. Build at 0c97de7: 47/47 unit tests, precache 549.03 KiB. Build at 6
 
 ### Speech Lab — first real WASM inference
 Reference run 52288416641 succeeded at ec563f7. German synthetic eSpeak fixture, Pronunciada 1.6.0: init 1038.199874 ms, inference 326.177967 ms, RTF 0.1927623, process RSS 502865920 bytes (not peak or phone RAM). Five words, completeness 1, prob 0.9180683, scores.total 0.6373657, helfen stress_prob 0.9966985. Build 52288416607 passed. No human accuracy claim. Next: Python parity, browser lifecycle tests, Sherpa and phone measurements. Artifact hashes generated but not yet independently verified.
+
+### Vowel contrast experiment
+CI 52289140903 at 9c055ba succeeded (18 synthetic recordings, 9 pairs). Target phone prob percentages reference/contrast: Tür 81.9/78.8; müssen 83.8/39.5; schön 99.7/11.9; möchte 99.3/5.3; später 76.3/8.9; Hände 99.3/86.8; brauche 97.5/56.0; aufräumen 98.3/60.0; heute 96.4/45.0. All nine target phone scores decreased; word scores decreased in seven, increased for Tür and Hände. Synthetic spelling contrasts not verified acoustically; no human accuracy claim. Do not use global word prob as sole feedback. Workflow overwrites contrast text with result; preserve separate field in future. No rerun needed for these results.
