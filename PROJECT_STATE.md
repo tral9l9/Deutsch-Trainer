@@ -50,3 +50,7 @@
 - Added persistent queue checkpoint in existing main state, resume button, pause, UI preferences, focus/compact, gesture pause/reveal, rating vibration, handed rating layout, text size, keyboard and landscape CSS. Current unfinished answer restarts; completed answers and checkpoint share the same state write. Backup serializer unchanged. No native files or dependencies changed. CI pending; device checks pending.
 
 - CI 83199c0: Build success; Pages blocked by Playwright strict locator collision (gesture option and answer button), 10/11 passed. Renamed option, narrowed locator to button, added pause/reload and focus persistence regression; new CI pending.
+
+## 2026-12-28 · Library v1
+- Previous commit 239ca8a: Build and Publish PWA success (52248509562, 52248509546). Real device verification pending.
+- Added extra collection membership, priority marker, bulk selection/archive/restore, smart filters by FSRS and latest event, conservative duplicate detection (same language and normalized source+translation). No automatic deletion or FSRS merging. Backup whitelist extended; old backups remain accepted. Priority is a filter, not an FSRS scheduling override. CI pending. Metadata filters and change history remain pending.

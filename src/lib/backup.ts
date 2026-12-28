@@ -49,6 +49,8 @@ export function validateBackup(v: any) {
     for (const k of ['favorite', 'archived']) if (typeof p[k] === 'boolean') out[k] = p[k];
     if (Array.isArray(p.distractors) && p.distractors.every((x: unknown) => typeof x === 'string'))
       out.distractors = [...p.distractors];
+    if (Array.isArray(p.collections) && p.collections.every((x:unknown)=>typeof x==='string')) out.collections=[...new Set<string>(p.collections)];
+    if(typeof p.priority==='boolean') out.priority=p.priority;
     return out;
   });
   const events = v.events.map((e: any) => {
