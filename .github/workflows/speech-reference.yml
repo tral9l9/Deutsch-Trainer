@@ -1,0 +1,94 @@
+name: Speech Lab Pronunciada reference
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/speech-reference.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  reference:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install pinned reference packages
+        run: |
+          python -m pip install pronunciada==1.6.0 scipy==1.15.3
+          mkdir -p /tmp/speech-reference
+          cd /tmp/speech-reference
+          npm install --ignore-scripts --save-exact pronunciada@1.6.0
+          sudo apt-get update -qq
+          sudo apt-get install -y espeak-ng
+      - name: Prepare German synthetic fixture and artifacts
+        run: |
+          cd /tmp/speech-reference
+          espeak-ng -v de -w sample.wav 'Kannst du mir kurz helfen?'
+          python - <<'PY'
+          import json, wave, numpy as np
+          from pronunciada.core import phones_for
+          from scipy.signal import resample_poly
+          from math import gcd
+          with open('target.json','w') as f: json.dump(phones_for('Kannst du mir kurz helfen?', 'de'),f,ensure_ascii=False)
+          with wave.open('sample.wav') as w:
+              rate=w.getframerate()
+              assert w.getnchannels()==1 and w.getsampwidth()==2
+              a=np.frombuffer(w.readframes(w.getnframes()),dtype='<i2').astype(np.float32)/32768
+          g=gcd(rate,16000)
+          resample_poly(a,16000//g,rate//g).astype('<f4').tofile('sample.f32')
+          PY
+          curl --fail --location --retry 2 'https://huggingface.co/spaces/kimitonatsu/pronunciada/resolve/main/models/model.onnx?v=2' -o model.onnx
+          curl --fail --location --retry 2 'https://huggingface.co/spaces/kimitonatsu/pronunciada/resolve/main/models/pronunciada-de.bin?v=1.6.0' -o pronunciada-de.bin
+          sha256sum model.onnx pronunciada-de.bin node_modules/pronunciada/pronunciada-module.wasm > hashes.txt
+          wc -c model.onnx pronunciada-de.bin node_modules/pronunciada/pronunciada-module.wasm > sizes.txt
+      - name: Run real WASM inference
+        run: |
+          cd /tmp/speech-reference
+          node --input-type=module <<'JS'
+          import {createScorer} from 'pronunciada';
+          import {readFile,writeFile} from 'node:fs/promises';
+          const model=await readFile('model.onnx'),bundle=await readFile('pronunciada-de.bin');
+          const target=JSON.parse(await readFile('target.json','utf8'));
+          const b=await readFile('sample.f32');
+          const samples=new Float32Array(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength));
+          const t=performance.now();
+          const scorer=await createScorer({lang:'de',model,bundle});
+          const initMs=performance.now()-t;
+          try {
+            const start=performance.now(), result=scorer.score(samples,target), scoreMs=performance.now()-start;
+            if(!Number.isFinite(result.prob)||!result.words?.length) throw Error('Invalid inference result');
+            const report={fixture:'synthetic espeak-ng German; not human validation',initMs,scoreMs,rtf:scoreMs/(samples.length/16),rssBytes:process.memoryUsage().rss,result};
+            await writeFile('report.json',JSON.stringify(report,null,2));
+            console.log(JSON.stringify(report));
+          } finally {scorer.free()}
+          JS
+      - name: Package optional Pronunciada assets
+        run: |
+          cd /tmp/speech-reference
+          mkdir -p speech-models/pronunciada
+          cp node_modules/pronunciada/{index.mjs,pronunciada-module.mjs,pronunciada-module.wasm} model.onnx pronunciada-de.bin target.json speech-models/pronunciada/
+          python - <<'PY'
+          import pathlib,hashlib,json
+          p=pathlib.Path('speech-models/pronunciada')
+          (p/'manifest.json').write_text(json.dumps({f.name:hashlib.sha256(f.read_bytes()).hexdigest() for f in p.iterdir()}))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pronunciada-verified-assets
+          path: /tmp/speech-reference/speech-models/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: speech-reference
+          path: |
+            /tmp/speech-reference/report.json
+            /tmp/speech-reference/target.json
+            /tmp/speech-reference/sample.wav
+            /tmp/speech-reference/hashes.txt
+            /tmp/speech-reference/sizes.txt

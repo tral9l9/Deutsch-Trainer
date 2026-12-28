@@ -13,3 +13,11 @@ date,stage,source,deck_size,unit_tests,browser_tests,notes
 2026-12-28,valency-guide-v1,bbb3127,108,,,"Documentation only. No rebuild or corpus processing."
 2026-12-28,verbs300,43e5004,108,46,,"197 new entries using existing lexical.csv. Local dictionary tests 2931 ms before indexing and 112 ms after. Browser verification via Pages CI."
 2026-12-28,audio-speech-handoff,1ea5f06,108,,,"Documentation only; consolidated research; dictionary expansion paused; no tests, model downloads, APK or corpus processing."
+
+2026-12-28,speech-lab-probe,af56c912,108,,,"Source changes only; build and device checks pending; no model downloads, APK or corpus processing."
+2026-12-28,speech-lab-reference,ec563f7,108,47,,"47 unit tests measured at 0c97de7; later PWA build passed; reference CI 52287748084 failed before model download (missing scipy); pinned fix pending. No corpus processing or APK."
+2026-12-28,speech-lab-wasm-inference,ec563f7,108,,,"CI 52288416641 success; init 1038.20 ms; score 326.18 ms; RTF 0.1927623; RSS 502865920 bytes; synthetic German fixture; no APK or corpus processing."
+
+2026-12-28,speech-lab-vowels,9c055ba,108,,,"CI 52289140903 passed; 9/9 target phoneme scores decreased on synthetic contrasts; 7/9 word scores decreased; further synthetic tests deferred."
+2026-12-28,speech-lab-tts,5661d35,108,,,"CI 52295474679 passed; Chromium init 1950 ms; synthesis 548.7 ms; RTF 0.384236; optional asset cache and offline test pending; no corpus or APK."
+2026-12-28,speech-lab-integrated,b4660a9,108,,,"CI 52300993574 success; four engines online and offline smoke tests; TTS reload others remount; sampled aggregate Chromium RSS peak 1917.9 MiB ASR; phone and memory reclamation pending; no APK or corpus processing."

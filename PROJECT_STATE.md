@@ -93,3 +93,29 @@
 
 ## 2026-12-28 — Банк отложенных идей
 [FUTURE_IDEAS.md](FUTURE_IDEAS.md) — единый реестр дополнений после завершения основного проекта. F-001 Intelligent Language Mining; F-002 Interactive Reading & Speech Trainer. Не включать в текущий план, не возвращаться к исследованию без отдельного решения пользователя. Новые идеи по запросу добавлять в этот файл. Следующий этап по-прежнему 4.0 Speech Lab. Только документация.
+
+## 2026-12-28 — Speech Lab 4.0 (in progress)
+Experimental branch feature/speech-lab: added isolated browser capability probe, local 30-second recording/playback and JSON diagnostic export; navigation integration. Code commit af56c912. No model integration, build verification or device measurements yet. Next: verify build, pin Sherpa and Pronunciada artifacts and run actual inference. No corpus, dictionary, FSRS or Android changes.
+
+### Speech Lab checkpoint — reference CI
+Draft PR #1. Build at 0c97de7: 47/47 unit tests, precache 549.03 KiB. Build at 68c8a9c passed with experimental file-based Pronunciada worker; no browser inference verified. Reference run 52287748084 installed Python/npm 1.6.0 and eSpeak successfully, failed before inference because scipy missing. Fixed in ec563f7, rerun pending. Sherpa integration, real browser/device tests, Python parity and verified model manifest remain open. No Android, dictionary, corpus or FSRS changes.
+
+### Speech Lab — first real WASM inference
+Reference run 52288416641 succeeded at ec563f7. German synthetic eSpeak fixture, Pronunciada 1.6.0: init 1038.199874 ms, inference 326.177967 ms, RTF 0.1927623, process RSS 502865920 bytes (not peak or phone RAM). Five words, completeness 1, prob 0.9180683, scores.total 0.6373657, helfen stress_prob 0.9966985. Build 52288416607 passed. No human accuracy claim. Next: Python parity, browser lifecycle tests, Sherpa and phone measurements. Artifact hashes generated but not yet independently verified.
+
+### Vowel contrast experiment
+CI 52289140903 at 9c055ba succeeded (18 synthetic recordings, 9 pairs). Target phone prob percentages reference/contrast: Tür 81.9/78.8; müssen 83.8/39.5; schön 99.7/11.9; möchte 99.3/5.3; später 76.3/8.9; Hände 99.3/86.8; brauche 97.5/56.0; aufräumen 98.3/60.0; heute 96.4/45.0. All nine target phone scores decreased; word scores decreased in seven, increased for Tür and Hände. Synthetic spelling contrasts not verified acoustically; no human accuracy claim. Do not use global word prob as sole feedback. Workflow overwrites contrast text with result; preserve separate field in future. No rerun needed for these results.
+
+### Sherpa browser checkpoint
+Asset run 52290717580 succeeded: TTS archive 83082987 bytes, unpacked 106616908; VAD archive 3039762, unpacked 11161721. Archive hashes pinned in sherpa-reference.yml. Chromium run 52290922627 failed with null function and initialization timeout; root cause unconfirmed. Worker retry deb9d2e adds explicit asset URLs and diagnostics. Local file-based SherpaProbe and shared microphone recording added through 675fbee; not yet validated or deployed. Upstream v1.12.20 TTS CMake sets INITIAL_MEMORY=512MB, not measured RSS. Further synthetic phonetic tests deferred by user. No Android or corpus changes.
+
+### Speech Lab TTS checkpoint
+CI 52295474679 succeeded: packaged model /de_DE-thorsten_emotional-medium.onnx, /tokens.txt, /espeak-ng-data; Chromium worker init 1950 ms, synthesis 548.7 ms, 31488 samples at 22050 Hz, RTF 0.384236. In-app paths fixed adbd961. Optional same-origin download and Cache Storage added 8f383c5; asset packaging and offline CI pending; no deployment. VAD, ASR, pronunciation auto-download and device verification remain open.
+
+### 4.0 German ASR — verified Chromium reference
+- Run 52298404061 passed, Build 52298404031 passed. Sherpa WASM v1.12.20 with multilingual Whisper Tiny INT8, de/transcribe, one thread. Model metadata is_multilingual=1.
+- Synthetic eSpeak input `Kannst du mir kurz helfen?` returned `Kannst du mich kurz helfen.` Init 898.9 ms, decode 1315.2 ms, RTF 0.7772475. Test asserts kurz/helfen only; not exact transcription. No human/mobile or offline restart validation. Do not use ASR as pronunciation or grammar ground truth.
+- Initial run 52298097125 failed due to shell escaping; fixed in 22788e4. Archive hashes pinned and cache saved. VAD UI and packaging added; integrated browser tests pending. ASR app integration and preview pending. No corpus or Android changes.
+
+### 2026-12-28 — integrated Speech Lab success
+Run 52300993574 (b4660a9) passed after explicit React imports in SherpaProbe/VadProbe/AsrProbe. All four engines passed online and cached offline smoke tests; TTS full reload, others remount. Chromium aggregate sampled RSS peaks MiB: TTS 1237.5, VAD 1161.9, ASR 1917.9, Pronunciada 1662.6 (max across modes). Not device RAM or isolated model memory. UI unmount passed; full memory reclamation, phone validation and offline cold reload for other engines remain open. Preview artifact 18050509488 (268776238 bytes), memory artifact 18053340149. No production deployment. Stage 4.0 remains open.

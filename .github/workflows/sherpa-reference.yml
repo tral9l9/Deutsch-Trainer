@@ -1,0 +1,136 @@
+name: Speech Lab Sherpa asset verification
+on:
+  push:
+    branches: [feature/speech-lab]
+    paths: ['.github/workflows/sherpa-reference.yml']
+  workflow_dispatch:
+jobs:
+  assets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/cache@v4
+        with:
+          path: sherpa-report/*.tar.bz2
+          key: sherpa-wasm-v1.12.20-verified
+      - name: Download pinned upstream WASM packages
+        run: |
+          set -euo pipefail
+          mkdir -p sherpa-report
+          cd sherpa-report
+          base=https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.12.20
+          for name in sherpa-onnx-wasm-simd-1.12.20-vits-piper-de_DE-thorsten_emotional-medium sherpa-onnx-wasm-simd-v1.12.20-vad; do
+            test -f "$name.tar.bz2" || curl --fail --location --retry 2 "$base/$name.tar.bz2" -o "$name.tar.bz2"
+            sha256sum "$name.tar.bz2" | tee -a hashes.txt
+            wc -c "$name.tar.bz2" | tee -a sizes.txt
+            case "$name" in
+              *thorsten*) echo "ccf9803e2fa60e2b70b4ea356224dfe47947d5c5b2e90b322a50b40bd3478bda  $name.tar.bz2" | sha256sum -c - ;;
+              *vad) echo "a8f1009701463c88162514d597402516e19f1809e82257fe16e48abbad75407b  $name.tar.bz2" | sha256sum -c - ;;
+            esac
+            mkdir "$name"
+            tar -xjf "$name.tar.bz2" -C "$name"
+            du -sb "$name" | tee -a sizes.txt
+            find "$name" -type f -printf '%s %p\n' | sort -n | tee -a inventory.txt
+            find "$name" -name '*.wasm' -exec sha256sum {} + | tee -a hashes.txt
+            test -n "$(find "$name" -name '*.wasm' -print -quit)"
+          done
+      - name: Prepare optional application model assets
+        run: |
+          mkdir -p speech-models/thorsten
+          python3 - <<'PY'
+          import pathlib, hashlib, json, shutil
+          root=pathlib.Path('sherpa-report')
+          dest=pathlib.Path('speech-models/thorsten')
+          names=['sherpa-onnx-tts.js','sherpa-onnx-wasm-main-tts.js','sherpa-onnx-wasm-main-tts.wasm','sherpa-onnx-wasm-main-tts.data']
+          manifest={}
+          for name in names:
+              paths=list(root.rglob(name))
+              assert len(paths)==1, paths
+              target=dest/name
+              shutil.copyfile(paths[0],target)
+              manifest[name]=hashlib.file_digest(target.open('rb'),'sha256').hexdigest()
+          (dest/'manifest.json').write_text(json.dumps(manifest,indent=2))
+          dest=pathlib.Path('speech-models/vad')
+          dest.mkdir(parents=True,exist_ok=True)
+          manifest={}
+          for name in ['sherpa-onnx-vad.js','sherpa-onnx-wasm-main-vad.js','sherpa-onnx-wasm-main-vad.wasm','sherpa-onnx-wasm-main-vad.data']:
+              paths=list(root.rglob(name))
+              assert len(paths)==1, paths
+              target=dest/name
+              shutil.copyfile(paths[0],target)
+              manifest[name]=hashlib.file_digest(target.open('rb'),'sha256').hexdigest()
+          (dest/'manifest.json').write_text(json.dumps(manifest,indent=2))
+          PY
+      - name: Real German TTS in Chromium
+        run: |
+          set -euo pipefail
+          cd sherpa-report
+          npm install --no-save --ignore-scripts playwright@1.66.1
+          npx playwright install --with-deps chromium
+          python3 -m http.server 8765 --bind 127.0.0.1 >server.log 2>&1 &
+          node --input-type=module <<'JS'
+          import {chromium} from 'playwright';
+          import {writeFile} from 'node:fs/promises';
+          const browser=await chromium.launch({headless:true});
+          try {
+            const page=await browser.newPage();
+            page.on('pageerror',e=>console.error(e.stack));
+            page.on('console',m=>console.log('browser:',m.text()));
+            page.on('requestfailed',q=>console.error(q.url(),q.failure()));
+            const name='sherpa-onnx-wasm-simd-1.12.20-vits-piper-de_DE-thorsten_emotional-medium';
+            const start=Date.now();
+            await page.route('**/probe.html',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><title>Worker probe</title>'}));
+            await page.goto('http://127.0.0.1:8765/'+name+'/'+name+'/probe.html');
+            await page.evaluate(async()=>{
+              const base=new URL('.',location.href).href;
+              const script=URL.createObjectURL(new Blob([`self.Module={locateFile:p=>new URL(p,${JSON.stringify(base)}).href,print:console.log,printErr:console.error,onAbort:e=>postMessage({error:String(e)}),onRuntimeInitialized:()=>{try{const fs=Module.FS|| (typeof FS!=='undefined'?FS:null);if(!fs)throw Error('FS unavailable');const walk=(p,depth=0)=>depth>5?[]:fs.readdir(p).filter(n=>n!=='.'&&n!=='..').flatMap(n=>{const q=(p==='/'?'':p)+'/'+n;return fs.isDir(fs.stat(q).mode)?(q==='/dev'||q==='/proc'?[]:walk(q,depth+1)):[q]});const files=walk('/');console.log('Packaged files:',files.filter(x=>/onnx|tokens.txt|phontab/.test(x)));const models=files.filter(x=>x.endsWith('.onnx'));const model=models.find(x=>/thorsten/i.test(x))|| (models.length===1?models[0]:null);const tokens=files.find(x=>x.endsWith('/tokens.txt'));const phon=files.find(x=>x.endsWith('/espeak-ng-data/phontab'));if(!model||!tokens||!phon)throw Error('Missing or ambiguous assets: '+JSON.stringify({models,tokens,phon}));self.tts=createOfflineTts(Module,{offlineTtsModelConfig:{offlineTtsVitsModelConfig:{model,tokens,dataDir:phon.slice(0,-8),noiseScale:0.667,noiseScaleW:0.8,lengthScale:1},numThreads:1,debug:1,provider:'cpu'},maxNumSentences:1});postMessage({ready:true})}catch(e){postMessage({error:String(e),stack:e.stack})}}};try{importScripts(${JSON.stringify(base+'sherpa-onnx-tts.js')},${JSON.stringify(base+'sherpa-onnx-wasm-main-tts.js')})}catch(e){postMessage({error:String(e),stack:e.stack})}self.onmessage=({data})=>{try{const start=performance.now();const a=tts.generate({text:data,sid:0,speed:1});postMessage({samples:a.samples,sampleRate:a.sampleRate,ms:performance.now()-start})}catch(e){postMessage({error:String(e),stack:e.stack})}}`],{type:'text/javascript'}));
+              const w=new Worker(script);window.probeWorker=w;
+              await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('Worker init timeout')),90000);w.onmessage=({data})=>{clearTimeout(timer);data.error?reject(Error(data.error+' '+data.stack)):resolve(data)};w.onerror=e=>{clearTimeout(timer);reject(Error(e.message))}});
+            });
+            const initMs=Date.now()-start;
+            await page.context().setOffline(true);
+            const result=await page.evaluate(async()=>{
+              const text='Kannst du mir kurz helfen?';
+              const a=await new Promise((resolve,reject)=>{const w=window.probeWorker;w.onmessage=({data})=>data.error?reject(Error(data.error)):resolve(data);w.postMessage(text)});
+              const ms=a.ms;
+              if(!a.samples.length||!a.samples.every(Number.isFinite)||!a.samples.some(x=>Math.abs(x)>0.001))throw Error('Invalid audio');
+              const b=new ArrayBuffer(44+a.samples.length*2),v=new DataView(b);v.setUint32(0,0x46464952,true);v.setUint32(4,b.byteLength-8,true);v.setUint32(8,0x45564157,true);v.setUint32(12,0x20746d66,true);v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,a.sampleRate,true);v.setUint32(28,a.sampleRate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);v.setUint32(36,0x61746164,true);v.setUint32(40,b.byteLength-44,true);for(let i=0;i<a.samples.length;i++)v.setInt16(44+i*2,Math.max(-1,Math.min(1,a.samples[i]))*32767,true);const blob=new Blob([b]);
+              return blob.arrayBuffer().then(b=>({text,ms,sampleRate:a.sampleRate,samples:a.samples.length,rtf:ms/1000/(a.samples.length/a.sampleRate),wav:Array.from(new Uint8Array(b))}));
+            });
+            await page.context().setOffline(false);
+            const vadName='sherpa-onnx-wasm-simd-v1.12.20-vad';
+            const vadBase='http://127.0.0.1:8765/'+vadName+'/'+vadName+'/';
+            const vadResult=await page.evaluate(async({vadBase,wav})=>{
+              const ctx=new AudioContext();
+              const audio=await ctx.decodeAudioData(Uint8Array.from(wav).buffer);
+              await ctx.close();
+              const offline=new OfflineAudioContext(1,Math.ceil(audio.duration*16000),16000);
+              const src=offline.createBufferSource();src.buffer=audio;src.connect(offline.destination);src.start();
+              const speech=(await offline.startRendering()).getChannelData(0);
+              const samples=new Float32Array(16000+speech.length+16000);samples.set(speech,16000);
+              const code='self.Module={locateFile:p=>new URL(p,'+JSON.stringify(vadBase)+').href,onRuntimeInitialized:()=>{try{const vad=createVad(Module);if(!vad.handle)throw Error("VAD initialization failed");let segments=[];for(let i=0;i<samples.length;i+=512){vad.acceptWaveform(samples.subarray(i,i+512));while(!vad.isEmpty()){const s=vad.front();segments.push({start:s.start,length:s.samples.length});vad.pop()}}vad.flush();while(!vad.isEmpty()){const s=vad.front();segments.push({start:s.start,length:s.samples.length});vad.pop()}vad.free();postMessage({segments})}catch(e){postMessage({error:String(e)})}}};let samples;onmessage=e=>{samples=e.data;importScripts('+JSON.stringify(vadBase+'sherpa-onnx-vad.js')+','+JSON.stringify(vadBase+'sherpa-onnx-wasm-main-vad.js')+')}';
+              const url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));const w=new Worker(url);
+              try{return await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('VAD timeout')),90000);w.onmessage=e=>{clearTimeout(timer);e.data.error?reject(Error(e.data.error)):resolve(e.data)};w.onerror=e=>{clearTimeout(timer);reject(Error(e.message))};w.postMessage(samples)})}finally{w.terminate();URL.revokeObjectURL(url)}
+            },{vadBase,wav:result.wav});
+            if(!vadResult.segments.length)throw Error('VAD did not detect synthesized speech');
+            await writeFile('vad-report.json',JSON.stringify(vadResult));
+            console.log('VAD result',JSON.stringify(vadResult));
+            const {wav,...metrics}=result;
+            await writeFile('thorsten.wav',Buffer.from(wav));
+            await writeFile('tts-report.json',JSON.stringify({initMs,offline:true,...metrics},null,2));
+            console.log(JSON.stringify({initMs,...metrics}));
+          } finally {await browser.close()}
+          JS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: thorsten-verified-assets
+          path: speech-models/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sherpa-asset-report
+          path: |
+            sherpa-report/*.txt
+            sherpa-report/tts-report.json
+            sherpa-report/thorsten.wav
+            sherpa-report/vad-report.json
