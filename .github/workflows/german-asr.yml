@@ -9,21 +9,29 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      - uses: actions/cache@v4
+        with:
+          path: |
+            runtime.tar.bz2
+            model.tar.bz2
+          key: german-asr-v1.12.20-tiny
       - name: Download compatible runtime and multilingual model
         run: |
           set -eux
           mkdir runtime model
-          curl -fL --retry 2 https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.12.20/sherpa-onnx-wasm-simd-1.12.20-vad-asr-en-whisper_tiny.tar.bz2 -o runtime.tar.bz2
-          curl -fL --retry 2 https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-tiny.tar.bz2 -o model.tar.bz2
+          test -f runtime.tar.bz2 || curl -fL --retry 2 https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.12.20/sherpa-onnx-wasm-simd-1.12.20-vad-asr-en-whisper_tiny.tar.bz2 -o runtime.tar.bz2
+          test -f model.tar.bz2 || curl -fL --retry 2 https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-tiny.tar.bz2 -o model.tar.bz2
           sha256sum *.tar.bz2 | tee hashes.txt
+          echo 'c46116994e539aa165266d96b325252728429c12535eb9d8b6a2b10f129e66b1  model.tar.bz2' | sha256sum -c -
+          echo '5c1669389c08416ba71e36746d7bea69db16160a899c1cb32546eb35701afb54  runtime.tar.bz2' | sha256sum -c -
           tar -xf runtime.tar.bz2 -C runtime
           tar -xf model.tar.bz2 -C model
           find runtime model -type f
           mkdir web
-          find runtime -type f -name 'sherpa-onnx*' -exec cp {} web/ \\;
-          find model -name '*encoder.int8.onnx' -exec cp {} web/encoder.onnx \\;
-          find model -name '*decoder.int8.onnx' -exec cp {} web/decoder.onnx \\;
-          find model -name '*tokens.txt' -exec cp {} web/tokens.txt \\;
+          find runtime -type f -name 'sherpa-onnx*' -exec cp {} web/ \;
+          find model -name '*encoder.int8.onnx' -exec cp {} web/encoder.onnx \;
+          find model -name '*decoder.int8.onnx' -exec cp {} web/decoder.onnx \;
+          find model -name '*tokens.txt' -exec cp {} web/tokens.txt \;
           test -s web/encoder.onnx && test -s web/decoder.onnx && test -s web/tokens.txt
           sudo apt-get update -qq
           sudo apt-get install -y espeak-ng
