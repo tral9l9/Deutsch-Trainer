@@ -13,7 +13,8 @@ import {ProgressTab} from './tabs/ProgressTab';
 import {SettingsTab} from './tabs/SettingsTab';
 import {TrainingTab} from './tabs/TrainingTab';
 import {Navigation,type Tab} from './components/Navigation';
-export type StudyEvent={id:string;at:number;ok:boolean;rating:number};
+import type {AttemptDetails} from './lib/drill';
+export type StudyEvent={id:string;at:number;ok:boolean;rating:number}&Partial<AttemptDetails>;
 type Store={phrases:Phrase[];cards:Record<string,Card>;events:StudyEvent[];limits:number[];light:boolean};
 const db=new Dexie('fluency-v1');
 db.version(1).stores({state:'id'});
@@ -29,7 +30,7 @@ export function App(){
  const due=queue(s.phrases,s.cards,Math.max(0,s.limits[0]-newUsed),Math.max(0,s.limits[1]-oldUsed));
  function begin(list:Phrase[]){if(!list.length){M('Очередь пуста');return}Q(list);I(0);T('Тренировка');M('')}
  function speak(text:string){if(!('speechSynthesis'in window)){M('Озвучка недоступна');return}speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='de-DE';u.rate=speed;speechSynthesis.speak(u)}
- function rate(g:Rating.Again|Rating.Hard|Rating.Good|Rating.Easy,errors:number){const p=session[index];if(!p)return;S(v=>({...v,cards:{...v.cards,[p.id]:review(v.cards[p.id]?restore(v.cards[p.id]):fresh(),g)},events:[...v.events,{id:p.id,at:Date.now(),ok:errors===0&&g!==Rating.Again,rating:g}]}));if(session[index+1])I(index+1);else T('Сегодня')}
+ function rate(g:Rating.Again|Rating.Hard|Rating.Good|Rating.Easy,errors:number,details?:AttemptDetails){const p=session[index];if(!p)return;S(v=>({...v,cards:{...v.cards,[p.id]:review(v.cards[p.id]?restore(v.cards[p.id]):fresh(),g)},events:[...v.events,{id:p.id,at:Date.now(),ok:errors===0&&g!==Rating.Again,rating:g,...details}]}));if(session[index+1])I(index+1);else T('Сегодня')}
  function add(cards:Chunk[]){const added=cards.map(c=>({...c,verb:c.tag,forms:''}));S(v=>({...v,phrases:[...v.phrases,...added]}));Q(v=>[...v,...added])}
  function exportData(){try{const json=serializeBackup(s);const a=document.createElement('a');const url=URL.createObjectURL(new Blob([json],{type:'application/json'}));a.href=url;a.download='fluency-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);M('Резервная копия без настроек ИИ сохранена')}catch(e){M(String(e))}}
  async function load(file:File){try{const text=await file.text();if(file.name.toLowerCase().endsWith('.json')){const v=validateBackup(JSON.parse(text));S(v as unknown as Store);Q([]);I(0)}else{const items=text.includes('|')?parseChunks(text).map(c=>({...c,verb:c.tag,forms:''})):parse(text);S(v=>({...v,phrases:[...new Map([...v.phrases,...items].map(x=>[x.id,x])).values()]}))}M('Импорт завершён')}catch(e){M(String(e))}}

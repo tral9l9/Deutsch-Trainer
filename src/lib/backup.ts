@@ -1,3 +1,4 @@
+import {isMode} from './drill';
 const textFields=['id','de','ru','rule','forms','verb'] as const;
 const numericFields=['stability','difficulty','elapsed_days','scheduled_days','reps','lapses','state'] as const;
 function date(value:unknown){const d=value instanceof Date?value:new Date(typeof value==='string'?value:NaN);if(!Number.isFinite(+d))throw Error('Некорректная дата FSRS');return d.toISOString()}
@@ -16,7 +17,7 @@ export function validateBackup(v:any){
   });
   const events=v.events.map((e:any)=>{
     if(!e||!ids.has(e.id)||!Number.isFinite(e.at)||typeof e.ok!=='boolean'||![1,2,3,4].includes(e.rating))throw Error('Некорректная история');
-    return{id:e.id,at:e.at,ok:e.ok,rating:e.rating};
+    return{id:e.id,at:e.at,ok:e.ok,rating:e.rating,...(Number.isSafeInteger(e.errors)&&e.errors>=0?{errors:e.errors}:{}),...(Number.isSafeInteger(e.hints)&&e.hints>=0?{hints:e.hints}:{}),...(isMode(e.mode)||e.mode==='legacy'?{mode:e.mode}:{})};
   });
   const cards=Object.fromEntries(Object.entries<any>(v.cards).map(([id,c])=>{
     if(!ids.has(id)||!c||!numericFields.every(k=>Number.isFinite(c[k])))throw Error('Некорректные данные FSRS');
