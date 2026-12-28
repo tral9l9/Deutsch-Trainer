@@ -123,3 +123,5 @@ Gemini models.list with pagination and generateContent filtering; HTTP details, 
 - 2026-12-28: AI cross-generation quality: strengthened grammatical prompt and added targeted rejection of missing predicates in pronoun + temporal adverb + los and malformed Russian infinitive translations. This is not a general grammar validator. CI and live provider retest pending.
 
 - 2026-12-28: Reordered AI key settings to provider → key → model discovery → model → connection check → diagnostics → key controls. Preserved multi-key routing and storage; cleared discovered models on key/provider change. CI pending.
+
+- 2026-12-28: AI settings audit: previous Build and Publish PWA succeeded. Fixed provider option value, disabled key edits during requests, preserved enabled flag during connection test. Retest pending.
