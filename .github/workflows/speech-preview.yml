@@ -49,6 +49,45 @@ jobs:
                   assert hashlib.file_digest((p/n).open('rb'),'sha256').hexdigest()==h,n
               print(name,sum(f.stat().st_size for f in p.iterdir()))
           PY
+      - name: Integrated offline and lifecycle smoke test
+        run: |
+          npx playwright install --with-deps chromium
+          mkdir -p /tmp/speech-preview
+          ln -s "$PWD/dist" /tmp/speech-preview/Deutsch-Trainer
+          python3 -m http.server 8765 --directory /tmp/speech-preview &
+          node --input-type=module <<'JS'
+          import {chromium} from 'playwright';
+          const browser=await chromium.launch();
+          try{
+          const context=await browser.newContext();
+          const page=await context.newPage();
+          page.on('pageerror',e=>console.log('PAGE ERROR',e.message));
+          await page.goto('http://127.0.0.1:8765/Deutsch-Trainer/');
+          const enter=async()=>{await page.getByRole('button',{name:'Открыть меню',exact:true}).click();await page.getByRole('button',{name:'Speech Lab',exact:true}).click()};
+          await enter();
+          const select=page.getByLabel('Активный движок');
+          await select.selectOption('tts');
+          await page.getByRole('button',{name:'Загрузить движок',exact:true}).click();
+          await page.getByRole('button',{name:'Синтезировать',exact:true}).waitFor();
+          await page.waitForFunction(()=>[...document.querySelectorAll('button')].some(b=>b.textContent==='Синтезировать'&&!b.disabled),{},{timeout:180000});
+          await page.getByRole('button',{name:'Синтезировать',exact:true}).click();
+          await page.locator('audio[src^="blob:"]').waitFor({timeout:120000});
+          await select.selectOption('vad');
+          if(await page.getByRole('heading',{name:'Sherpa TTS · Thorsten'}).count())throw Error('TTS still mounted');
+          await page.evaluate(async()=>{await navigator.serviceWorker.ready});
+          await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
+          await context.setOffline(true);
+          await page.reload();
+          await enter();
+          await page.getByLabel('Активный движок').selectOption('tts');
+          await page.getByRole('button',{name:'Загрузить движок',exact:true}).click();
+          await page.waitForFunction(()=>[...document.querySelectorAll('button')].some(b=>b.textContent==='Синтезировать'&&!b.disabled),{},{timeout:180000});
+          await page.getByRole('button',{name:'Синтезировать',exact:true}).click();
+          await page.locator('audio[src^="blob:"]').waitFor({timeout:120000});
+          await page.getByLabel('Активный движок').selectOption('');
+          console.log('Offline reload, cached TTS inference and engine unmount passed');
+          }finally{await browser.close()}
+          JS
       - uses: actions/upload-artifact@v4
         with:
           name: speech-lab-preview
