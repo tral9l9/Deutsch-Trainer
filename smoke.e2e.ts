@@ -19,6 +19,8 @@ test('mobile drill preserves mode and errors, retries and saves history', async 
   await settings.locator('summary').click();
   await expect(mode).toBeVisible();
   await mode.selectOption('tail_given');
+  await settings.locator('summary').click();
+  await expect(mode).toHaveCount(0);
   await page.getByRole('button', { name: 'Клавиатура', exact: true }).click();
   const input = page.getByRole('textbox', { name: 'Введи немецкую фразу' });
   await input.fill('Ich heute bin');
@@ -29,9 +31,11 @@ test('mobile drill preserves mode and errors, retries and saves history', async 
   await expect(page.getByText('Лишнее слово в ответе №2')).toHaveCount(0);
   await page.getByRole('button', { name: 'Проверить', exact: true }).click();
   await expect(page.getByText('Следующее слово: I…', { exact: true })).toBeVisible();
+  await settings.locator('summary').click();
   await mode.selectOption('head_given');
   await expect(page.getByText('Ошибок: 2', { exact: true })).toBeVisible();
   await mode.selectOption('tail_given');
+  await settings.locator('summary').click();
   await input.fill('Ich bin');
   await page.getByRole('button', { name: 'Проверить', exact: true }).click();
   await expect(page.locator('.rating-grid button')).toHaveCount(4);
@@ -44,6 +48,7 @@ test('mobile drill preserves mode and errors, retries and saves history', async 
   await page.getByRole('button', { name: 'Shadowing', exact: true }).click();
   await expect(page.getByRole('button', { name: '● Записать себя' })).toBeVisible();
   await page.locator('.grade-1').click();
+  await settings.locator('summary').click();
   await expect(mode).toHaveCount(1);
   await expect(mode).toHaveValue('tail_given');
   await settings.locator('summary').click();
@@ -75,6 +80,7 @@ test('mobile drill preserves mode and errors, retries and saves history', async 
   await page.getByRole('button', { name: 'Работа над ошибками' }).click();
   await settings.locator('summary').click();
   await expect(mode).toHaveValue('tail_given');
+  await settings.locator('summary').click();
   await page.getByText('История ответов', { exact: true }).click();
   await expect(page.locator('.answer-history li')).toContainText('Ошибок: 2 · Подсказок: 1');
 });
