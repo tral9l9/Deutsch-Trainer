@@ -17,9 +17,12 @@ test('mobile drill preserves mode and errors, retries and saves history', async 
   await mode.selectOption('tail_given');
   await page.getByRole('button', { name: 'Клавиатура', exact: true }).click();
   const input = page.getByRole('textbox', { name: 'Введи немецкую фразу' });
-  await input.fill('Du bist');
+  await input.fill('Ich heute bin');
   await page.getByRole('button', { name: 'Проверить', exact: true }).click();
   await expect(page.getByText('Ошибок: 1', { exact: true })).toBeVisible();
+  await expect(page.getByText('Лишнее слово в ответе №2')).toBeVisible();
+  await input.fill('Du bist');
+  await expect(page.getByText('Лишнее слово в ответе №2')).toHaveCount(0);
   await page.getByRole('button', { name: 'Проверить', exact: true }).click();
   await expect(page.getByText('Следующее слово: I…', { exact: true })).toBeVisible();
   await mode.selectOption('head_given');

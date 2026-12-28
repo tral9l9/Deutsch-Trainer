@@ -58,3 +58,9 @@
 ## 2026-12-28 · Adaptive skills foundation (3.1)
 - Library c91e782 Build and Pages succeeded (52248882816, 52248882793). Remaining library history/metadata work deferred, not claimed complete.
 - Added derived skill observations from explicit activity only; no migration or inferred oral skill. Mixed task selection ranks eligible tasks by recent observed accuracy and exploration, retaining existing error repair priority. Display counts and missing evidence, not CEFR. No FSRS changes. CI pending. Further diagnostics, alternatives, transformations and expert validation remain pending.
+
+## 2026-12-28 · 3.2 Written diagnostics v1
+- a6291bc: Build 52250147923 and Publish PWA 52250147937 succeeded.
+- src/lib/diagnostics.ts compares complete typed attempts in ChunkDrill and Practice against a single reference. Up to three differences displayed, case cues after support activates. Partial tile selections retain incremental checking. Editing clears stale feedback. New failed retries replace stale pairs.
+- History keeps one primary issue and only a validated pair, no new raw answer fields. Storage, FSRS, AI keys, backups and Android unchanged.
+- Local TypeScript, unit tests and production build passed. Local Chromium binary missing. See Publish PWA for Playwright including updated mobile smoke test. Next: accepted alternatives and validation on more real learner errors. No general syntactic parser or CEFR inference.

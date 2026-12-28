@@ -1,3 +1,4 @@
+import { diagnose, feedbackFor } from '../lib/diagnostics';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   activities,
@@ -169,7 +170,8 @@ export function Practice({ phrase: p, pool, history, kind, previous, index, last
     if (done) return;
     const correct = !reveal && normalize(answer) === normalize(expected);
     if (!correct) {
-      const detected = identify(expected, answer);
+      const differences = !translation && !gap && !assembly && !reveal ? diagnose(expected, answer) : [];
+      const detected = differences[0] ?? identify(expected, answer);
       if (!reveal || !issue)
         setIssue(reveal ? 'reveal' : translation ? 'meaning' : gap ? gap.group.type : detected.issue);
       if (!translation && !reveal) setPair(detected.pair);
@@ -337,7 +339,9 @@ export function Practice({ phrase: p, pool, history, kind, previous, index, last
           )}
           {wrong && (
             <p role="status" className="error-count">
-              {issue && labels[issue]} · Попробуй ещё раз
+              {!translation && !gap && !assembly
+                ? feedbackFor(diagnose(expected, wrong), hintLevel)
+                : issue && labels[issue]} · Попробуй ещё раз
             </p>
           )}
           {hintLevel > 0 && (

@@ -1,3 +1,4 @@
+import { diagnose, feedbackFor } from '../lib/diagnostics';
 import { generateCross, explain } from '../lib/aiGeneration';
 import React, { useState, useRef, useEffect } from 'react';
 import { bank, splitChunk, modeFor, type Chunk } from '../lib/chunks';
@@ -88,13 +89,15 @@ export function ChunkDrill({
     H(0);
   }
   function miss(value: string, showHint = true) {
-    const failure = identify(b.target.join(' '), value);
+    const target = b.target.join(' ');
+    const differences = manual && showHint ? diagnose(target, value, actual === 'head_given' ? head : '') : [];
+    const failure = differences[0] ?? identify(target, value);
     if (showHint || !issue) setIssue(showHint ? failure.issue : 'reveal');
-    if (showHint && failure.pair) setPair(failure.pair);
+    if (showHint) setPair(failure.pair);
     if (showHint && support(errors + 1, requested) > level) HC((x) => x + 1);
     E((x) => x + 1);
     LW(actual === 'head_given' ? head + ' ' + value : actual === 'tail_given' ? value + ' ' + tail : value);
-    F('Не совсем. Попробуй ещё раз.');
+    F(feedbackFor(differences, support(errors + 1, requested)) || 'Не совсем. Попробуй ещё раз.');
   }
   function verify() {
     if (normalize(answer) !== normalize(b.target.join(' '))) {
@@ -177,7 +180,7 @@ export function ChunkDrill({
               <textarea
                 aria-label="Введи немецкую фразу"
                 value={typed}
-                onChange={(e) => T(e.target.value)}
+                onChange={(e) => { T(e.target.value); F(''); }}
                 autoCapitalize="none"
                 spellCheck={false}
               />
