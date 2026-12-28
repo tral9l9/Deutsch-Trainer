@@ -8,10 +8,25 @@ export function SherpaProbe(){
  function close(){clearTimeout(timer.current);worker.current?.terminate();worker.current=null;urls.current.forEach(URL.revokeObjectURL);urls.current=[];Q(false);B(false)}
  useEffect(()=>()=>{clearTimeout(timer.current);worker.current?.terminate();urls.current.forEach(URL.revokeObjectURL);if(audioUrl.current)URL.revokeObjectURL(audioUrl.current)},[]);
  function fail(e:string){close();S(e)}
- function start(){
+ async function start(){
  close();B(true);S('Инициализация WASM');
  try{
- const paths=names.map(n=>{const f=files.find(x=>x.name===n);if(!f)throw Error('Нет файла '+n);const u=URL.createObjectURL(f);urls.current.push(u);return u});
+ const cache=await caches.open('speech-lab-thorsten-v1.12.20');
+ const base=new URL(import.meta.env.BASE_URL+'speech-models/thorsten/',location.origin);
+ const manifestUrl=new URL('manifest.json',base).href;
+ const get=async(url:string)=>{const hit=await cache.match(url);if(hit)return hit;const response=await fetch(url,{cache:'no-store'});if(!response.ok)throw Error('HTTP '+response.status+' '+url);return response};
+ const manual=names.every(n=>files.some(f=>f.name===n));
+ const manifest=manual?null:await (await get(manifestUrl)).json();
+ const paths:string[]=[];
+ for(const n of names){
+ S('Загрузка / проверка '+n);
+ const url=new URL(n,base).href;
+ const response=manual?null:await get(url);
+ const f=manual?files.find(x=>x.name===n)!:await response!.blob();
+ if(!manual){const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await f.arrayBuffer()))).map(x=>x.toString(16).padStart(2,'0')).join('');if(hash!==manifest[n])throw Error('SHA-256 mismatch '+n);await cache.put(url,new Response(f));}
+ const u=URL.createObjectURL(f);urls.current.push(u);paths.push(u);
+ }
+ if(!manual)await cache.put(manifestUrl,new Response(JSON.stringify(manifest)));
  const script=URL.createObjectURL(new Blob([`
  let tts; self.onmessage=async({data:d})=>{try{
  if(d.type==='init'){
@@ -34,5 +49,5 @@ export function SherpaProbe(){
  timer.current=setTimeout(()=>fail('Тайм-аут инициализации'),120000);w.postMessage({type:'init',paths});
  }catch(e){fail(String(e))}
  }
- return <section><h3>Sherpa TTS · Thorsten</h3><p>Экспериментальный запуск доверенных файлов официального архива v1.12.20. Не загружайте неизвестный JavaScript.</p><a href="https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.12.20/sherpa-onnx-wasm-simd-1.12.20-vits-piper-de_DE-thorsten_emotional-medium.tar.bz2">Архив модели (79 МиБ)</a><input type="file" multiple disabled={busy||ready} onChange={e=>F(Array.from(e.target.files||[]))}/><p>{names.join(', ')}</p><button disabled={busy||ready||!names.every(n=>files.some(f=>f.name===n))} onClick={start}>Загрузить движок</button><textarea value={text} maxLength={300} onChange={e=>T(e.target.value)}/><button disabled={!ready||busy||!text.trim()} onClick={()=>{B(true);timer.current=setTimeout(()=>fail('Тайм-аут синтеза'),120000);worker.current?.postMessage({type:'generate',text})}}>Синтезировать</button><button onClick={close}>Выгрузить модель</button><p role="status">{status}</p>{audio&&<audio controls src={audio}/>}</section>
+ return <section><h3>Sherpa TTS · Thorsten</h3><p>Экспериментальный запуск доверенных файлов официального архива v1.12.20. Не загружайте неизвестный JavaScript.</p><a href="https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.12.20/sherpa-onnx-wasm-simd-1.12.20-vits-piper-de_DE-thorsten_emotional-medium.tar.bz2">Архив модели (79 МиБ)</a><input type="file" multiple disabled={busy||ready} onChange={e=>F(Array.from(e.target.files||[]))}/><p>{names.join(', ')}</p><button disabled={busy||ready} onClick={start}>Загрузить движок</button><textarea value={text} maxLength={300} onChange={e=>T(e.target.value)}/><button disabled={!ready||busy||!text.trim()} onClick={()=>{B(true);timer.current=setTimeout(()=>fail('Тайм-аут синтеза'),120000);worker.current?.postMessage({type:'generate',text})}}>Синтезировать</button><button disabled={busy} onClick={close}>Выгрузить модель</button><button disabled={busy||ready} onClick={async()=>{await caches.delete('speech-lab-thorsten-v1.12.20');S('Кэш модели удалён')}}>Удалить кэш модели</button><p role="status">{status}</p>{audio&&<audio controls src={audio}/>}</section>
 }
