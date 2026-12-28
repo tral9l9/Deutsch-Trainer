@@ -72,3 +72,5 @@ test('installed service worker opens trainer offline',async({page,context})=>{
   await page.getByRole('button',{name:'Начать тренировку ↗'}).click();
   await expect(page.getByRole('button',{name:'Проверить',exact:true})).toBeVisible();
 });
+
+test('fullscreen control is present and tracks browser state',async({page})=>{await page.goto('/Deutsch-Trainer/');const b=page.getByRole('button',{name:'Полный экран',exact:true});await expect(b).toBeVisible();await page.evaluate(()=>{Object.defineProperty(document,'fullscreenElement',{configurable:true,get:()=>document.documentElement});document.dispatchEvent(new Event('fullscreenchange'))});await expect(page.getByRole('button',{name:'Выйти из полного экрана'})).toHaveAttribute('aria-pressed','true')});
