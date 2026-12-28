@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState} from 'react';
+import React,{useEffect,useRef,useState} from 'react';
 const names=['sherpa-onnx-asr.js','sherpa-onnx-wasm-main-vad-asr.js','sherpa-onnx-wasm-main-vad-asr.wasm','sherpa-onnx-wasm-main-vad-asr.data','encoder.onnx','decoder.onnx','tokens.txt'];
 const cacheName='speech-lab-asr-de-v1.12.20';
 export function AsrProbe({recording}:{recording?:Blob}){
