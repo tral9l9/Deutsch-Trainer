@@ -5,6 +5,7 @@ import { PronunciationProbe } from './PronunciationProbe';
 import React,{useEffect,useRef,useState} from 'react';
 
 export function SpeechLab(){
+ const [engine,setEngine]=useState('');
  const [report,setReport]=useState<Record<string,unknown>>({});
  const [status,setStatus]=useState('Готов');
  const [url,setUrl]=useState('');
@@ -32,10 +33,10 @@ export function SpeechLab(){
  stream.current=s;
  const r=new MediaRecorder(s);recorder.current=r;const chunks:Blob[]=[];const start=performance.now();
  r.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
- r.onstop=()=>{clearTimeout(timer.current);stream.current?.getTracks().forEach(t=>t.stop());stream.current=null;if(!alive.current||g!==generation.current)return;const b=new Blob(chunks,{type:r.mimeType});setRecording(b);if(objectUrl.current)URL.revokeObjectURL(objectUrl.current);objectUrl.current=URL.createObjectURL(b);setUrl(objectUrl.current);setReport(v=>({...v,recording:{bytes:b.size,mime:b.type,elapsedMs:Math.round(performance.now()-start)}}));setStatus('Запись завершена');};
+ r.onstop=()=>{s.getTracks().forEach(t=>t.stop());if(!alive.current||g!==generation.current)return;clearTimeout(timer.current);stream.current=null;const b=new Blob(chunks,{type:r.mimeType});setRecording(b);if(objectUrl.current)URL.revokeObjectURL(objectUrl.current);objectUrl.current=URL.createObjectURL(b);setUrl(objectUrl.current);setReport(v=>({...v,recording:{bytes:b.size,mime:b.type,elapsedMs:Math.round(performance.now()-start)}}));setStatus('Запись завершена');};
  r.onerror=()=>{generation.current++;stop();if(alive.current)setStatus('Ошибка записи')};
  r.start();setStatus('Запись');timer.current=setTimeout(stop,30000);
  }catch(e){stop();if(alive.current)setStatus(String(e))}
  }
- return <section><h2>Speech Lab · 4.0</h2><p>Экспериментальная локальная диагностика. Аудио не отправляется и не сохраняется в учебной базе.</p><button onClick={probe}>Проверить браузер</button><button disabled={status==='Запись'||status==='Запрос микрофона'} onClick={record}>Записать (до 30 с)</button><button disabled={status!=='Запись'} onClick={stop}>Остановить</button><p role="status">{status}</p>{url&&<audio controls src={url}/>}<pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{JSON.stringify(report,null,2)}</pre><button onClick={()=>{const u=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download='speech-lab-report.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}}>Экспорт диагностики</button><h3>Модели</h3><SherpaProbe/><VadProbe recording={recording}/><AsrProbe recording={recording}/><PronunciationProbe recording={recording}/></section>
+ return <section><h2>Speech Lab · 4.0</h2><p>Экспериментальная локальная диагностика. Аудио не отправляется и не сохраняется в учебной базе.</p><button onClick={probe}>Проверить браузер</button><button disabled={status==='Запись'||status==='Запрос микрофона'} onClick={record}>Записать (до 30 с)</button><button disabled={status!=='Запись'} onClick={stop}>Остановить</button><p role="status">{status}</p>{url&&<audio controls src={url}/>}<pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{JSON.stringify(report,null,2)}</pre><button onClick={()=>{const u=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download='speech-lab-report.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}}>Экспорт диагностики</button><h3>Модели</h3><label>Активный движок <select value={engine} onChange={e=>setEngine(e.target.value)}><option value="">Выгрузить все модели</option><option value="tts">Sherpa TTS</option><option value="vad">Silero VAD</option><option value="asr">Whisper ASR</option><option value="pron">Pronunciada</option></select></label>{engine==='tts'&&<SherpaProbe/>}{engine==='vad'&&<VadProbe recording={recording}/>} {engine==='asr'&&<AsrProbe recording={recording}/>} {engine==='pron'&&<PronunciationProbe recording={recording}/>}</section>
 }
