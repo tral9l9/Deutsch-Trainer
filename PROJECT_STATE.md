@@ -93,3 +93,6 @@
 
 ## 2026-12-28 — Банк отложенных идей
 [FUTURE_IDEAS.md](FUTURE_IDEAS.md) — единый реестр дополнений после завершения основного проекта. F-001 Intelligent Language Mining; F-002 Interactive Reading & Speech Trainer. Не включать в текущий план, не возвращаться к исследованию без отдельного решения пользователя. Новые идеи по запросу добавлять в этот файл. Следующий этап по-прежнему 4.0 Speech Lab. Только документация.
+
+## 2026-12-28 — Speech Lab 4.0 (in progress)
+Experimental branch feature/speech-lab: added isolated browser capability probe, local 30-second recording/playback and JSON diagnostic export; navigation integration. Code commit af56c912. No model integration, build verification or device measurements yet. Next: verify build, pin Sherpa and Pronunciada artifacts and run actual inference. No corpus, dictionary, FSRS or Android changes.
