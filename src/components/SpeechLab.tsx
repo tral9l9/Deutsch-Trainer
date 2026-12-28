@@ -1,3 +1,4 @@
+import { PronunciationProbe } from './PronunciationProbe';
 import React,{useEffect,useRef,useState} from 'react';
 
 export function SpeechLab(){
@@ -32,5 +33,5 @@ export function SpeechLab(){
  r.start();setStatus('Запись');timer.current=setTimeout(stop,30000);
  }catch(e){stop();if(alive.current)setStatus(String(e))}
  }
- return <section><h2>Speech Lab · 4.0</h2><p>Экспериментальная локальная диагностика. Аудио не отправляется и не сохраняется в учебной базе.</p><button onClick={probe}>Проверить браузер</button><button disabled={status==='Запись'||status==='Запрос микрофона'} onClick={record}>Записать (до 30 с)</button><button disabled={status!=='Запись'} onClick={stop}>Остановить</button><p role="status">{status}</p>{url&&<audio controls src={url}/>}<pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{JSON.stringify(report,null,2)}</pre><button onClick={()=>{const u=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download='speech-lab-report.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}}>Экспорт диагностики</button><h3>Модели</h3><p>Sherpa-ONNX: не подключена. Pronunciada WASM: не подключена. Оценка произношения пока недоступна.</p></section>
+ return <section><h2>Speech Lab · 4.0</h2><p>Экспериментальная локальная диагностика. Аудио не отправляется и не сохраняется в учебной базе.</p><button onClick={probe}>Проверить браузер</button><button disabled={status==='Запись'||status==='Запрос микрофона'} onClick={record}>Записать (до 30 с)</button><button disabled={status!=='Запись'} onClick={stop}>Остановить</button><p role="status">{status}</p>{url&&<audio controls src={url}/>}<pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{JSON.stringify(report,null,2)}</pre><button onClick={()=>{const u=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download='speech-lab-report.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}}>Экспорт диагностики</button><h3>Модели</h3><p>Sherpa-ONNX: не подключена. Pronunciada WASM: экспериментальный запуск из локальных файлов, не проверен.</p><PronunciationProbe/></section>
 }
