@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { StudyControls, readPrefs, readSession, type StudyPrefs } from './components/StudyControls';
 import { isAndroid,nano } from './lib/native';
 import { isGerman } from './lib/cardStudio';
 import { FullscreenButton } from './components/FullscreenButton';
@@ -26,6 +27,7 @@ type Store = {
   events: StudyEvent[];
   limits: number[];
   light: boolean;
+  resume?: { ids:string[]; index:number; kind:Activity|'correction'|null; correct:number };
 };
 const db = new Dexie('fluency-v1');
 db.version(1).stores({ state: 'id' });
@@ -54,6 +56,7 @@ export function App() {
     [session, Q] = useState<Phrase[]>([]),
     [index, I] = useState(0),
     [message, M] = useState('');
+  const [prefs,setPrefs]=useState<StudyPrefs>(readPrefs);
   const writes=useRef<Promise<unknown>>(Promise.resolve());
   const persisted=useRef<Store|null>(null);
   function persist(value:Store){
@@ -83,6 +86,8 @@ export function App() {
               ...new Map<string,Phrase>([...defaults.phrases,...v.value.phrases].map((p:Phrase)=>[p.id,p])).values(),
             ],
           });
+        const saved=readSession(v?.value?.resume, v?.value?.phrases || defaults.phrases);
+        if(saved){Q(saved.list);I(saved.index);setPractice(saved.kind);setPracticeCorrect(saved.correct);}
         R(true);
       })
       .catch(() => {
@@ -132,6 +137,7 @@ export function App() {
       );
       return;
     }
+    S(v=>({...v,resume:{ids:list.map(p=>p.id),index:0,kind,correct:0}}));
     setPractice(kind);
     setLast(undefined);
     setPracticeCorrect(0);
@@ -149,6 +155,7 @@ export function App() {
       correct = practiceCorrect + Number(ok);
     S((v) => ({
       ...v,
+      resume: session[index+1]?{ids:session.map(p=>p.id),index:index+1,kind:practice,correct}:undefined,
       events: [
         ...v.events,
         { ...details, practice: true, id: p.id, at: Date.now(), ok, rating: !ok ? 1 : details.hints ? 2 : 3 },
@@ -187,6 +194,7 @@ export function App() {
     window.scrollTo(0, 0);
     S((v) => ({
       ...v,
+      resume: session[index+1]?{ids:session.map(p=>p.id),index:index+1,kind:practice,correct:0}:undefined,
       cards: { ...v.cards, [p.id]: review(v.cards[p.id] ? restore(v.cards[p.id]) : fresh(), g) },
       events: [
         ...v.events,
@@ -200,6 +208,7 @@ export function App() {
     const added = cards.map((c) => ({ ...c, verb: c.tag, forms: '' }));
     S((v) => ({ ...v, phrases: [...v.phrases, ...added] }));
     Q((v) => [...v, ...added]);
+    S(v=>({...v,resume:v.resume?{...v.resume,ids:[...v.resume.ids,...added.map(p=>p.id)]}:undefined}));
   }
   async function exportData() {
     try {
@@ -236,7 +245,8 @@ export function App() {
     }
   }
   return (
-    <main>
+    <main className={`study-shell ${prefs.compact?'study-compact':''} ${prefs.focus&&tab==='Тренировка'?'study-focus':''} hand-${prefs.hand}`} style={{fontSize:`${prefs.font}%`}}>
+      {!isAndroid()&&<StudyControls prefs={prefs} onChange={setPrefs} training={tab==='Тренировка'} onPause={()=>T('Сегодня')}/>}
       <header>
         <div className="logo">D.</div>
         <div>
@@ -263,6 +273,8 @@ export function App() {
       {!ready ? (
         <p>Загрузка локальной базы…</p>
       ) : tab === 'Сегодня' ? (
+        <>
+        {s.resume&&session[index]&&<button onClick={()=>T('Тренировка')}>Продолжить тренировку · {index+1}/{session.length}</button>}
         <TodayTab
           newUsed={newUsed}
           oldUsed={oldUsed}
@@ -283,6 +295,7 @@ export function App() {
             begin(practiceList(list, s.events, kind, s.cards), kind);
           }}
         />
+        </>
       ) : tab === 'Тренировка' && session[index] ? (
         practice && practice !== 'correction' ? (
           <>

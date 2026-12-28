@@ -45,3 +45,6 @@
 - Сохранена сводная дорожная карта [ROADMAP.md](ROADMAP.md): решения пользователя, исходная точка, десять предложенных этапов, ограничения и критерии качества. Она заменяет необходимость перечитывать этот чат, но порядок этапов ещё не утверждён отдельно.
 - Следующий рекомендуемый этап — интерфейс и возобновление тренировки. Перед началом проверить актуальный main и согласованный порядок. Android остаётся замороженным.
 - Только документация; код, данные, зависимости и CI не менялись.
+
+## 2026-12-28 · PWA interface v1
+- Added persistent queue checkpoint in existing main state, resume button, pause, UI preferences, focus/compact, gesture pause/reveal, rating vibration, handed rating layout, text size, keyboard and landscape CSS. Current unfinished answer restarts; completed answers and checkpoint share the same state write. Backup serializer unchanged. No native files or dependencies changed. CI pending; device checks pending.
