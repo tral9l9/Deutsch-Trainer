@@ -17,9 +17,9 @@ import { TodayTab } from './tabs/TodayTab';
 import { LibraryTab } from './tabs/LibraryTab';
 import { ProgressTab } from './tabs/ProgressTab';
 import { SettingsTab } from './tabs/SettingsTab';
-import { TrainingTab } from './tabs/TrainingTab';
+import { TrainingTab, initialMode } from './tabs/TrainingTab';
 import { Navigation, type Tab } from './components/Navigation';
-import type { AttemptDetails } from './lib/drill';
+import type { Mode, AttemptDetails } from './lib/drill';
 export type StudyEvent = { id: string; at: number; ok: boolean; rating: number } & Partial<AttemptDetails>;
 type Store = {
   phrases: Phrase[];
@@ -57,6 +57,8 @@ export function App() {
     [session, Q] = useState<Phrase[]>([]),
     [index, I] = useState(0),
     [message, M] = useState('');
+  const [mode,setMode]=useState(initialMode);
+  function changeMode(m:Mode){setMode(m);try{localStorage.setItem('fluency-drill-mode',m)}catch{}}
   const [prefs,setPrefs]=useState<StudyPrefs>(readPrefs);
   const writes=useRef<Promise<unknown>>(Promise.resolve());
   const persisted=useRef<Store|null>(null);
@@ -268,7 +270,7 @@ export function App() {
   }
   return (
     <main className={`study-shell ${prefs.compact?'study-compact':''} ${prefs.focus&&tab==='Тренировка'?'study-focus':''} hand-${prefs.hand}`} style={{fontSize:`${prefs.font}%`}}>
-      {!isAndroid()&&<StudyControls prefs={prefs} onChange={setPrefs} training={tab==='Тренировка'} onPause={()=>{window.speechSynthesis?.cancel();T('Сегодня')}}/>}
+      {!isAndroid()&&<StudyControls mode={mode} onMode={changeMode} prefs={prefs} onChange={setPrefs} training={tab==='Тренировка'} onPause={()=>{window.speechSynthesis?.cancel();T('Сегодня')}}/>}
       <header>
         <div className="logo">D.</div>
         <div>
@@ -343,6 +345,7 @@ export function App() {
           </>
         ) : (
           <TrainingTab
+            mode={mode}
             correction={practice === 'correction' ? practiceResult : undefined}
             phrase={session[index]}
             phrases={german}

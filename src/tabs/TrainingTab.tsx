@@ -23,7 +23,7 @@ function toChunk(p: Phrase): Chunk | null {
   }
 }
 const modeKey = 'fluency-drill-mode';
-function initialMode(): Mode {
+export function initialMode(): Mode {
   try {
     const m = localStorage.getItem(modeKey);
     return isMode(m) ? m : 'auto';
@@ -34,6 +34,7 @@ function initialMode(): Mode {
 type Rate = (g: Grade, errors: number, details?: AttemptDetails) => void;
 export function TrainingTab(p: {
   correction?: (d: AttemptDetails) => void;
+  mode: Mode;
   phrase: Phrase;
   phrases: Phrase[];
   index: number;
@@ -44,17 +45,8 @@ export function TrainingTab(p: {
   onRate: Rate;
   onAdd: (c: Chunk[], destination: 'now'|'end'|'library') => number;
 }) {
-  const [mode, setMode] = useState(initialMode);
   const card = useMemo(() => toChunk(p.phrase), [p.phrase]),
     deck = useMemo(() => p.phrases.map(toChunk).filter((x): x is Chunk => x !== null), [p.phrases]);
-  function change(m: Mode) {
-    setMode(m);
-    try {
-      localStorage.setItem(modeKey, m);
-    } catch {
-      /* session state still works */
-    }
-  }
   const history = p.events.filter((e) => e.id === p.phrase.id);
   const stats = profile(history);
   return (
@@ -77,8 +69,7 @@ export function TrainingTab(p: {
           speak={p.speak}
           onRate={p.onRate}
           onAdd={p.onAdd}
-          mode={mode}
-          onMode={change}
+          mode={p.mode}
         />
       ) : (
         <LegacyDrill

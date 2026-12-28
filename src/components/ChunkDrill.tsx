@@ -9,7 +9,7 @@ import { identify, type Issue } from '../lib/language';
 import type { profile } from '../lib/activities';
 import { normalize } from '../lib/parser';
 import type { Card } from '../lib/fsrs';
-import { modes, mistakeHint, nextHint, type Mode, type AttemptDetails } from '../lib/drill';
+import { mistakeHint, nextHint, type Mode, type AttemptDetails } from '../lib/drill';
 import { RatingButtons, type Grade } from './RatingButtons';
 import { Shadowing } from './Shadowing';
 
@@ -21,7 +21,6 @@ export function ChunkDrill({
   speak,
   onAdd,
   mode,
-  onMode,
   stats,
   correction,
 }: {
@@ -34,7 +33,6 @@ export function ChunkDrill({
   speak: (text: string) => void;
   onAdd: (cards: Chunk[], destination: 'now'|'end'|'library') => number;
   mode: Mode;
-  onMode: (mode: Mode) => void;
 }) {
   function exercise(m: Mode) {
     const actual = modeFor(m === 'auto' && stats.risk >= 2 ? 0 : progress?.reps || 0, m);
@@ -87,14 +85,13 @@ export function ChunkDrill({
   const answer = manual ? typed : assembled,
     level = support(errors, requested);
   const hint = nextHint(b.target, answer, level);
-  function changeMode(m: Mode) {
-    onMode(m);
-    setExercise(exercise(m));
-    P([]);
-    T('');
-    F('');
-    H(0);
-  }
+  const previousMode = useRef(mode);
+  useEffect(()=>{
+    if(previousMode.current===mode)return;
+    previousMode.current=mode;
+    if(checked)return;
+    setExercise(exercise(mode)); P([]); T(''); F(''); H(0);
+  },[mode]);
   function miss(value: string, showHint = true) {
     const target = b.target.join(' ');
     const differences = manual && showHint ? diagnose(target, value, actual === 'head_given' ? head : '') : [];
@@ -163,18 +160,6 @@ export function ChunkDrill({
   }
   return (
     <div className="drill">
-      <select
-        aria-label="Режим тренировки"
-        disabled={checked}
-        value={mode}
-        onChange={(e) => changeMode(e.target.value as Mode)}
-      >
-        {modes.map(([v, l]) => (
-          <option key={v} value={v}>
-            {l}
-          </option>
-        ))}
-      </select>
       <h1 className="prompt">{splitChunk(card.ru).join(' ')}</h1>
       <div className="drill-meta">
         <span>
@@ -326,14 +311,18 @@ export function ChunkDrill({
           onCancel={() => setSheet(false)} onClose={() => setSheet(false)}
           style={{position:'fixed', inset:'auto 0 0', margin:'0 auto', width:'min(100%, 640px)', maxWidth:'100%', maxHeight:'85dvh', overflow:'auto', boxSizing:'border-box', borderRadius:'20px 20px 0 0', padding:'16px', background:'Canvas', color:'CanvasText'}}>
           <h2>Новые примеры ИИ · {generated.length}</h2>
-          <label><input type="checkbox" checked={selected.length === generated.length} onChange={e => setSelected(e.target.checked ? generated.map(c=>c.id) : [])}/> Выбрать все</label>
-          {generated.map(c => <div key={c.id} style={{padding:'12px 0', borderBottom:'1px solid GrayText'}}>
-            <label style={{display:'flex', alignItems:'start', gap:10}}>
-              <input type="checkbox" checked={selected.includes(c.id)} onChange={e=>setSelected(v=>e.target.checked?[...v,c.id]:v.filter(id=>id!==c.id))}/>
-              <span><strong>{c.de.replace('|',' ')}</strong><br/>{c.ru.replace('|',' ')}</span>
-            </label>
-            <button onClick={()=>speak(c.de.replace('|',' '))}>Прослушать</button>
-          </div>)}
+          <button type="button" aria-pressed={selected.length===generated.length} onClick={()=>setSelected(selected.length===generated.length?[]:generated.map(c=>c.id))}>{selected.length===generated.length?'Снять выделение':'Выбрать все'} · {selected.length}/{generated.length}</button>
+          {generated.map(c => {
+            const chosen=selected.includes(c.id);
+            return <div key={c.id} style={{padding:'10px 0'}}>
+              <button type="button" aria-pressed={chosen} onClick={()=>setSelected(v=>v.includes(c.id)?v.filter(id=>id!==c.id):[...v,c.id])}
+                style={{width:'100%',textAlign:'left',padding:'16px',borderRadius:14,border:chosen?'2px solid #a3d65c':'2px solid transparent',boxShadow:chosen?'0 0 14px #a3d65655':'none',background:chosen?'#a3d65622':undefined}}>
+                <strong style={{display:'block',fontSize:'1.25em',lineHeight:1.35}}>{c.de.replace('|',' ')}</strong>
+                <span style={{display:'block',fontSize:'1.1em',marginTop:6}}>{c.ru.replace('|',' ')}</span>
+              </button>
+              <button type="button" onClick={()=>speak(c.de.replace('|',' '))}>Прослушать</button>
+            </div>;
+          })}
           <div className="tool-row">
             <button onClick={()=>setSheet(false)}>Отмена</button>
             {([['now','Тренировать сейчас'],['end','Добавить в конец очереди'],['library','Сохранить в библиотеку']] as const).map(([destination,label])=><button key={destination} className={destination==='now'?'primary':undefined} disabled={!selected.length} onClick={()=>{
