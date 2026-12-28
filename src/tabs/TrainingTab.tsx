@@ -59,6 +59,7 @@ export function TrainingTab(p: {
   const stats = profile(history);
   return (
     <>
+      <a href="./praxis07.html" target="_blank" rel="noopener noreferrer" style={{color:"inherit",display:"inline-block",padding:"12px 0"}}>Разговорная практика · 20 ситуаций A1–B2 ↗</a>
       <div className="session-meter">
         <span>
           {p.index + 1} / {p.total}
