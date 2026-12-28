@@ -115,3 +115,5 @@ Gemini models.list with pagination and generateContent filtering; HTTP details, 
 - 2026-12-28: Compact PWA header with centered pause and icon-only study controls; AI example audio moved to separate right-side icon. Updated smoke locator. CI pending.
 
 - 2026-12-28: CI 52359506516: 13/14 browser tests passed; settings overlay intercepted keyboard clicks. Updated mobile test to close/reopen settings before drill interaction; added explicit close button. Retest pending.
+
+- 2026-12-28: Adjusted drill Russian prompt margins (+6mm top, +10mm bottom), aligned header controls to 44px, widened pause by 10mm and used thicker SVG bars. Narrow screens retain logo mark; CI pending.

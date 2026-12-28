@@ -270,7 +270,7 @@ export function App() {
   }
   return (
     <main className={`study-shell ${prefs.compact?'study-compact':''} ${prefs.focus&&tab==='Тренировка'?'study-focus':''} hand-${prefs.hand}`} style={{fontSize:`${prefs.font}%`}}>
-      <header style={{display:'grid',gridTemplateColumns:'minmax(0,1fr) auto minmax(0,1fr)',gap:6,alignItems:'center'}}>
+      <header className="trainer-header">
         <div style={{display:'flex',alignItems:'center',gap:6,minWidth:0}}>
         <div className="logo">D.</div>
         <div>
@@ -278,7 +278,7 @@ export function App() {
           <small>Fluency</small>
         </div>
         </div>
-        {!isAndroid()&&tab==='Тренировка'?<button aria-label="Пауза" title="Пауза" style={{width:44,minWidth:44,padding:8}} onClick={()=>{window.speechSynthesis?.cancel();T('Сегодня')}}>Ⅱ</button>:<span/>}
+        {!isAndroid()&&tab==='Тренировка'?<button aria-label="Пауза" title="Пауза" className="trainer-pause" onClick={()=>{window.speechSynthesis?.cancel();T('Сегодня')}}><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="3" width="5" height="18" rx="1"/><rect x="14" y="3" width="5" height="18" rx="1"/></svg></button>:<span/>}
         <div style={{display:'flex',justifyContent:'flex-end',alignItems:'center',gap:4}}>
         <button
           className="quiet"
