@@ -1,0 +1,55 @@
+name: Speech Lab integrated preview
+on:
+  push:
+    branches: [feature/speech-lab]
+    paths: ['.github/workflows/speech-preview.yml']
+  workflow_dispatch:
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52297442020
+          name: thorsten-verified-assets
+          path: dist/speech-models
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52296750980
+          name: pronunciada-verified-assets
+          path: dist/speech-models
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52299045925
+          name: german-asr-assets
+          path: dist/speech-models
+      - name: Validate model manifests
+        run: |
+          python3 - <<'PY'
+          import pathlib,json,hashlib
+          root=pathlib.Path('dist/speech-models')
+          for name in ['thorsten','vad','pronunciada','asr']:
+              p=root/name
+              m=json.loads((p/'manifest.json').read_text())
+              for n,h in m.items():
+                  assert hashlib.file_digest((p/n).open('rb'),'sha256').hexdigest()==h,n
+              print(name,sum(f.stat().st_size for f in p.iterdir()))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: speech-lab-preview
+          path: dist/
