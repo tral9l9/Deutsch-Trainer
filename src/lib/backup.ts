@@ -1,34 +1,93 @@
-import {isMode} from './drill';
-const textFields=['id','de','ru','rule','forms','verb'] as const;
-const numericFields=['stability','difficulty','elapsed_days','scheduled_days','reps','lapses','state'] as const;
-function date(value:unknown){const d=value instanceof Date?value:new Date(typeof value==='string'?value:NaN);if(!Number.isFinite(+d))throw Error('Некорректная дата FSRS');return d.toISOString()}
-export function validateBackup(v:any){
-  if(!v||!Array.isArray(v.phrases)||!Array.isArray(v.events)||!v.cards||typeof v.cards!=='object'||Array.isArray(v.cards)||!Array.isArray(v.limits)||v.limits.length!==2||!v.limits.every((x:any)=>Number.isInteger(x)&&x>=0))throw Error('Неверный формат резервной копии');
-  const ids=new Set<string>();
-  const phrases=v.phrases.map((p:any)=>{
-    if(!p||!textFields.every(k=>typeof p[k]==='string')||!p.id||!p.de.trim()||!p.ru.trim()||ids.has(p.id))throw Error('Некорректная или повторная карточка');
+import { isActivity } from './activities';
+import { labels, validPair } from './language';
+import { isMode } from './drill';
+const textFields = ['id', 'de', 'ru', 'rule', 'forms', 'verb'] as const;
+const numericFields = [
+  'stability',
+  'difficulty',
+  'elapsed_days',
+  'scheduled_days',
+  'reps',
+  'lapses',
+  'state',
+] as const;
+function date(value: unknown) {
+  const d = value instanceof Date ? value : new Date(typeof value === 'string' ? value : NaN);
+  if (!Number.isFinite(+d)) throw Error('Некорректная дата FSRS');
+  return d.toISOString();
+}
+export function validateBackup(v: any) {
+  if (
+    !v ||
+    !Array.isArray(v.phrases) ||
+    !Array.isArray(v.events) ||
+    !v.cards ||
+    typeof v.cards !== 'object' ||
+    Array.isArray(v.cards) ||
+    !Array.isArray(v.limits) ||
+    v.limits.length !== 2 ||
+    !v.limits.every((x: any) => Number.isInteger(x) && x >= 0)
+  )
+    throw Error('Неверный формат резервной копии');
+  const ids = new Set<string>();
+  const phrases = v.phrases.map((p: any) => {
+    if (
+      !p ||
+      !textFields.every((k) => typeof p[k] === 'string') ||
+      !p.id ||
+      !p.de.trim() ||
+      !p.ru.trim() ||
+      ids.has(p.id)
+    )
+      throw Error('Некорректная или повторная карточка');
     ids.add(p.id);
-    const out:Record<string,unknown>={};
-    for(const k of textFields)out[k]=p[k];
-    for(const k of ['tag','source','government','IDS'])if(typeof p[k]==='string')out[k]=p[k];
-    for(const k of ['rank','freq','block'])if(typeof p[k]==='string'||Number.isFinite(p[k]))out[k]=p[k];
-    if(Array.isArray(p.distractors)&&p.distractors.every((x:unknown)=>typeof x==='string'))out.distractors=[...p.distractors];
+    const out: Record<string, unknown> = {};
+    for (const k of textFields) out[k] = p[k];
+    for (const k of ['tag', 'source', 'government', 'IDS']) if (typeof p[k] === 'string') out[k] = p[k];
+    for (const k of ['rank', 'freq', 'block'])
+      if (typeof p[k] === 'string' || Number.isFinite(p[k])) out[k] = p[k];
+    if (Array.isArray(p.distractors) && p.distractors.every((x: unknown) => typeof x === 'string'))
+      out.distractors = [...p.distractors];
     return out;
   });
-  const events=v.events.map((e:any)=>{
-    if(!e||!ids.has(e.id)||!Number.isFinite(e.at)||typeof e.ok!=='boolean'||![1,2,3,4].includes(e.rating))throw Error('Некорректная история');
-    return{id:e.id,at:e.at,ok:e.ok,rating:e.rating,...(Number.isSafeInteger(e.errors)&&e.errors>=0?{errors:e.errors}:{}),...(Number.isSafeInteger(e.hints)&&e.hints>=0?{hints:e.hints}:{}),...(isMode(e.mode)||e.mode==='legacy'?{mode:e.mode}:{})};
+  const events = v.events.map((e: any) => {
+    if (
+      !e ||
+      !ids.has(e.id) ||
+      !Number.isFinite(e.at) ||
+      typeof e.ok !== 'boolean' ||
+      ![1, 2, 3, 4].includes(e.rating)
+    )
+      throw Error('Некорректная история');
+    return {
+      ...(e.practice === true ? { practice: true } : {}),
+      ...(isActivity(e.activity) && e.activity !== 'mixed' ? { activity: e.activity } : {}),
+      ...(Number.isSafeInteger(e.durationMs) && e.durationMs >= 0 ? { durationMs: e.durationMs } : {}),
+      ...(Number.isSafeInteger(e.targetMs) && e.targetMs > 0 ? { targetMs: e.targetMs } : {}),
+      ...(typeof e.issue === 'string' && Object.hasOwn(labels, e.issue) ? { issue: e.issue } : {}),
+      ...(validPair(e.pair) ? { pair: e.pair } : {}),
+      id: e.id,
+      at: e.at,
+      ok: e.ok,
+      rating: e.rating,
+      ...(Number.isSafeInteger(e.errors) && e.errors >= 0 ? { errors: e.errors } : {}),
+      ...(Number.isSafeInteger(e.hints) && e.hints >= 0 ? { hints: e.hints } : {}),
+      ...(isMode(e.mode) || e.mode === 'legacy' ? { mode: e.mode } : {}),
+    };
   });
-  const cards=Object.fromEntries(Object.entries<any>(v.cards).map(([id,c])=>{
-    if(!ids.has(id)||!c||!numericFields.every(k=>Number.isFinite(c[k])))throw Error('Некорректные данные FSRS');
-    const out:Record<string,unknown>={due:date(c.due)};
-    for(const k of numericFields)out[k]=c[k];
-    if(Number.isFinite(c.learning_steps))out.learning_steps=c.learning_steps;
-    if(c.last_review!=null)out.last_review=date(c.last_review);
-    return[id,out];
-  }));
-  return{phrases,cards,events,limits:[...v.limits],light:!!v.light};
+  const cards = Object.fromEntries(
+    Object.entries<any>(v.cards).map(([id, c]) => {
+      if (!ids.has(id) || !c || !numericFields.every((k) => Number.isFinite(c[k])))
+        throw Error('Некорректные данные FSRS');
+      const out: Record<string, unknown> = { due: date(c.due) };
+      for (const k of numericFields) out[k] = c[k];
+      if (Number.isFinite(c.learning_steps)) out.learning_steps = c.learning_steps;
+      if (c.last_review != null) out.last_review = date(c.last_review);
+      return [id, out];
+    }),
+  );
+  return { phrases, cards, events, limits: [...v.limits], light: !!v.light };
 }
-export function serializeBackup(state:unknown):string{
-  return JSON.stringify(validateBackup(state),null,2);
+export function serializeBackup(state: unknown): string {
+  return JSON.stringify(validateBackup(state), null, 2);
 }

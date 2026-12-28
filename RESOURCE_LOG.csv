@@ -1,0 +1,2 @@
+date,stage,source,deck_size,unit_tests,browser_tests,notes
+2026-12-28,adaptive-practice-v1,e29e392,108,19,9,"Chromium test doubles for microphone and ASR. No live AI provider calls. No corpus processing."

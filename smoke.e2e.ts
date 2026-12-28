@@ -1,76 +1,269 @@
-import {test,expect} from '@playwright/test';
-test('published build opens and starts a drill',async({page})=>{const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('/Deutsch-Trainer/');await expect(page.getByRole('button',{name:'Начать тренировку ↗'})).toBeVisible();await page.getByRole('button',{name:'Начать тренировку ↗'}).click();await expect(page.getByRole('button',{name:'Проверить',exact:true})).toBeVisible();expect(errors).toEqual([])});
-
-test('mobile drill preserves mode and errors, retries and saves history',async({page})=>{
-  await page.setViewportSize({width:360,height:800});
+import { test, expect } from '@playwright/test';
+test('published build opens and starts a drill', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/Deutsch-Trainer/');
-  await page.getByRole('button',{name:'Начать тренировку ↗'}).click();
-  const mode=page.getByRole('combobox',{name:'Режим тренировки'});
+  await expect(page.getByRole('button', { name: 'Начать тренировку ↗' })).toBeVisible();
+  await page.getByRole('button', { name: 'Начать тренировку ↗' }).click();
+  await expect(page.getByRole('button', { name: 'Проверить', exact: true })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('mobile drill preserves mode and errors, retries and saves history', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto('/Deutsch-Trainer/');
+  await page.getByRole('button', { name: 'Начать тренировку ↗' }).click();
+  const mode = page.getByRole('combobox', { name: 'Режим тренировки' });
   await mode.selectOption('tail_given');
-  await page.getByRole('button',{name:'Клавиатура',exact:true}).click();
-  const input=page.getByRole('textbox',{name:'Введи немецкую фразу'});
+  await page.getByRole('button', { name: 'Клавиатура', exact: true }).click();
+  const input = page.getByRole('textbox', { name: 'Введи немецкую фразу' });
   await input.fill('Du bist');
-  await page.getByRole('button',{name:'Проверить',exact:true}).click();
-  await expect(page.getByText('Ошибок: 1',{exact:true})).toBeVisible();
-  await page.getByRole('button',{name:'Проверить',exact:true}).click();
-  await expect(page.getByText('Следующее слово: I…',{exact:true})).toBeVisible();
+  await page.getByRole('button', { name: 'Проверить', exact: true }).click();
+  await expect(page.getByText('Ошибок: 1', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Проверить', exact: true }).click();
+  await expect(page.getByText('Следующее слово: I…', { exact: true })).toBeVisible();
   await mode.selectOption('head_given');
-  await expect(page.getByText('Ошибок: 2',{exact:true})).toBeVisible();
+  await expect(page.getByText('Ошибок: 2', { exact: true })).toBeVisible();
   await mode.selectOption('tail_given');
   await input.fill('Ich bin');
-  await page.getByRole('button',{name:'Проверить',exact:true}).click();
+  await page.getByRole('button', { name: 'Проверить', exact: true }).click();
   await expect(page.locator('.rating-grid button')).toHaveCount(4);
   await expect(page.locator('.grade-1')).toHaveClass(/recommended/);
-  const boxes=await page.locator('.rating-grid button').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().top));
+  const boxes = await page
+    .locator('.rating-grid button')
+    .evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect().top));
   expect(new Set(boxes).size).toBe(1);
-  await page.getByText('Инструменты',{exact:true}).click();
-  await page.getByRole('button',{name:'Shadowing',exact:true}).click();
-  await expect(page.getByRole('button',{name:'● Записать себя'})).toBeVisible();
+  await page.getByText('Инструменты', { exact: true }).click();
+  await page.getByRole('button', { name: 'Shadowing', exact: true }).click();
+  await expect(page.getByRole('button', { name: '● Записать себя' })).toBeVisible();
   await page.locator('.grade-1').click();
   await expect(mode).toHaveCount(1);
   await expect(mode).toHaveValue('tail_given');
-  await expect(page.getByText('Ошибок: 0',{exact:true})).toBeVisible();
-  await expect.poll(async()=>page.evaluate(async()=>{
-    const db=await new Promise<IDBDatabase>((resolve,reject)=>{const req=indexedDB.open('fluency-v1');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)});
-    try{return await new Promise((resolve,reject)=>{const req=db.transaction('state').objectStore('state').get('main');req.onsuccess=()=>resolve(req.result?.value?.events?.[0]);req.onerror=()=>reject(req.error)})}finally{db.close()}
-  })).toMatchObject({id:'1',ok:false,rating:1,errors:2,hints:1,mode:'tail_given'});
+  await expect(page.getByText('Ошибок: 0', { exact: true })).toBeVisible();
+  await expect
+    .poll(async () =>
+      page.evaluate(async () => {
+        const db = await new Promise<IDBDatabase>((resolve, reject) => {
+          const req = indexedDB.open('fluency-v1');
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+        try {
+          return await new Promise((resolve, reject) => {
+            const req = db.transaction('state').objectStore('state').get('main');
+            req.onsuccess = () => resolve(req.result?.value?.events?.[0]);
+            req.onerror = () => reject(req.error);
+          });
+        } finally {
+          db.close();
+        }
+      }),
+    )
+    .toMatchObject({ id: '1', ok: false, rating: 1, errors: 2, hints: 1, mode: 'tail_given' });
   await page.reload();
-  await expect(page.getByRole('button',{name:'Начать тренировку ↗'})).toBeVisible();
-  await expect.poll(()=>page.evaluate(()=>localStorage.getItem('fluency-drill-mode'))).toBe('tail_given');
-  await page.getByRole('button',{name:'Работа над ошибками'}).click();
+  await expect(page.getByRole('button', { name: 'Начать тренировку ↗' })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('fluency-drill-mode'))).toBe('tail_given');
+  await page.getByRole('button', { name: 'Работа над ошибками' }).click();
   await expect(mode).toHaveValue('tail_given');
-  await page.getByText('История ответов',{exact:true}).click();
+  await page.getByText('История ответов', { exact: true }).click();
   await expect(page.locator('.answer-history li')).toContainText('Ошибок: 2 · Подсказок: 1');
 });
 
-test('shadowing records and deletes local audio',async({browser})=>{
-  const context=await browser.newContext({baseURL:'http://127.0.0.1:4173',permissions:['microphone']});
-  try{
-    const page=await context.newPage();
+test('shadowing records and deletes local audio', async ({ browser }) => {
+  const context = await browser.newContext({ baseURL: 'http://127.0.0.1:4173', permissions: ['microphone'] });
+  try {
+    const page = await context.newPage();
     await page.goto('/Deutsch-Trainer/');
-    await page.getByRole('button',{name:'Начать тренировку ↗'}).click();
-    await page.getByRole('button',{name:'Показать ответ',exact:true}).click();
-    await page.getByText('Инструменты',{exact:true}).click();
-    await page.getByRole('button',{name:'Shadowing',exact:true}).click();
-    await page.getByRole('button',{name:'● Записать себя'}).click();
+    await page.getByRole('button', { name: 'Начать тренировку ↗' }).click();
+    await page.getByRole('button', { name: 'Показать ответ', exact: true }).click();
+    await page.getByText('Инструменты', { exact: true }).click();
+    await page.getByRole('button', { name: 'Shadowing', exact: true }).click();
+    await page.getByRole('button', { name: '● Записать себя' }).click();
     await expect(page.getByText('Идёт запись (до 30 секунд)…')).toBeVisible();
     await page.waitForTimeout(500);
-    await page.getByRole('button',{name:'■ Остановить'}).click();
-    await expect(page.locator('audio')).toHaveAttribute('src',/^blob:/);
-    await page.getByRole('button',{name:'Удалить запись'}).click();
+    await page.getByRole('button', { name: '■ Остановить' }).click();
+    await expect(page.locator('audio')).toHaveAttribute('src', /^blob:/);
+    await page.getByRole('button', { name: 'Удалить запись' }).click();
     await expect(page.locator('audio')).toHaveCount(0);
-  }finally{await context.close()}
+  } finally {
+    await context.close();
+  }
 });
 
-test('installed service worker opens trainer offline',async({page,context})=>{
+test('installed service worker opens trainer offline', async ({ page, context }) => {
   await page.goto('/Deutsch-Trainer/');
-  await expect(page.getByRole('button',{name:'Начать тренировку ↗'})).toBeVisible();
-  await page.evaluate(async()=>{await navigator.serviceWorker.ready});
-  await expect.poll(()=>page.evaluate(()=>Boolean(navigator.serviceWorker.controller))).toBe(true);
+  await expect(page.getByRole('button', { name: 'Начать тренировку ↗' })).toBeVisible();
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+  await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
   await context.setOffline(true);
   await page.reload();
-  await page.getByRole('button',{name:'Начать тренировку ↗'}).click();
-  await expect(page.getByRole('button',{name:'Проверить',exact:true})).toBeVisible();
+  await page.getByRole('button', { name: 'Начать тренировку ↗' }).click();
+  await expect(page.getByRole('button', { name: 'Проверить', exact: true })).toBeVisible();
 });
 
-test('fullscreen control is present and tracks browser state',async({page})=>{await page.goto('/Deutsch-Trainer/');const b=page.getByRole('button',{name:'Полный экран',exact:true});await expect(b).toBeVisible();await page.evaluate(()=>{Object.defineProperty(document,'fullscreenElement',{configurable:true,get:()=>document.documentElement});document.dispatchEvent(new Event('fullscreenchange'))});await expect(page.getByRole('button',{name:'Выйти из полного экрана'})).toHaveAttribute('aria-pressed','true')});
+test('fullscreen control is present and tracks browser state', async ({ page }) => {
+  await page.goto('/Deutsch-Trainer/');
+  const b = page.getByRole('button', { name: 'Полный экран', exact: true });
+  await expect(b).toBeVisible();
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'fullscreenElement', {
+      configurable: true,
+      get: () => document.documentElement,
+    });
+    document.dispatchEvent(new Event('fullscreenchange'));
+  });
+  await expect(page.getByRole('button', { name: 'Выйти из полного экрана' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+});
+
+test('practice saves errors, keeps FSRS empty and targets article confusions', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 680 });
+  await page.goto('/Deutsch-Trainer/');
+  await page.getByRole('button', { name: 'Артикли', exact: true }).click();
+  await page.locator('.start').click();
+  await expect(page.locator('.prompt')).toContainText('Schlüssel');
+  const other = page.locator('.choice-grid button').filter({ hasNotText: /^den$/ }).first();
+  await other.click();
+  await page.getByRole('button', { name: 'den', exact: true }).click();
+  await page.getByRole('button', { name: 'Дальше →' }).click();
+  await expect(page.locator('.session-meter')).toContainText('2 / 10');
+  await page.getByRole('button', { name: 'Открыть меню' }).click();
+  await page.getByRole('button', { name: 'Прогресс', exact: true }).click();
+  await expect(page.getByText('Где возникают ошибки')).toBeVisible();
+  await expect(page.getByLabel('Охват базы')).toHaveAttribute('value', '0');
+  await page.getByRole('button', { name: 'Закрепить фразы (1)' }).click();
+  for (const word of ['Gibst', 'du', 'mir', 'den', 'Schlüssel?']) {
+    await page.locator('.options').getByRole('button', { name: word, exact: true }).click();
+  }
+  await page.getByRole('button', { name: 'Завершить практику' }).click();
+  await expect(page.locator('.daily-limits')).toContainText('0 / 10');
+  await expect(page.locator('.day-ring b')).toHaveText('10');
+  await expect(page.locator('.result-note')).toContainText('1 из 1');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('exercises open, accept a correct answer and advance', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  for (const kind of [
+    'mixed',
+    'speed',
+    'reverse',
+    'listen',
+    'dictation',
+    'dialogue',
+    'context',
+    'grammar',
+    'verb',
+    'government',
+    'speak',
+  ]) {
+    await page.goto('/Deutsch-Trainer/');
+    await page.locator('#activity').selectOption(kind);
+    await page.locator('.start').click();
+    await expect(page.locator('.practice')).toBeVisible();
+    if (kind === 'listen' || kind === 'dictation') {
+      await expect(page.locator('.practice')).not.toContainText('Ich bin gleich da.');
+      await page.getByRole('button', { name: 'Слушать фразу' }).click();
+      await expect(page.getByText('Послушать ещё раз')).toBeVisible();
+    }
+    if (kind === 'speed') await expect(page.locator('.clock')).toBeVisible();
+    if (kind === 'dialogue') await expect(page.locator('.bubble')).toBeVisible();
+    if (kind === 'speak') await expect(page.getByRole('button', { name: 'Произнести ответ' })).toBeVisible();
+    if (kind === 'mixed') {
+      for (const word of ['Ich', 'bin', 'gleich', 'da.'])
+        await page.locator('.options').getByRole('button', { name: word, exact: true }).click();
+    } else if (['reverse', 'listen', 'grammar', 'verb', 'government'].includes(kind)) {
+      const answer =
+        kind === 'government' ? 'an' : kind === 'verb' ? 'bin' : kind === 'grammar' ? 'ich' : 'Я скоро буду.';
+      await page.locator('.choice-grid').getByRole('button', { name: answer, exact: true }).click();
+    } else {
+      await page.getByLabel('Ответ по-немецки').fill('Ich bin gleich da');
+      await page.getByRole('button', { name: 'Проверить', exact: true }).click();
+    }
+    await expect(page.locator('.result-note')).toContainText('Верно');
+    await expect(page.getByRole('button', { name: 'Дальше →' })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+});
+
+test('speech response uses de-DE and can be corrected before checking', async ({ page }) => {
+  await page.addInitScript(() => {
+    class TestRecognition {
+      lang = '';
+      onresult?: (e: unknown) => void;
+      onend?: () => void;
+      start() {
+        if (this.lang !== 'de-DE') throw Error('wrong language');
+        this.onresult?.({ results: [[{ transcript: 'Ich bin hier' }]] });
+        this.onend?.();
+      }
+      abort() {}
+      stop() {}
+    }
+    Object.defineProperty(window, 'SpeechRecognition', { value: TestRecognition });
+  });
+  await page.goto('/Deutsch-Trainer/');
+  await page.locator('#activity').selectOption('speak');
+  await page.locator('.start').click();
+  await page.getByText('Произнести ответ').click();
+  const input = page.getByLabel('Ответ по-немецки');
+  await expect(input).toHaveValue('Ich bin hier');
+  await input.fill('Ich bin gleich da');
+  await page.getByRole('button', { name: 'Проверить', exact: true }).click();
+  await expect(page.locator('.result-note')).toContainText('Верно');
+});
+
+test('extra practice leaves a scheduled FSRS card intact across reload and export', async ({ page }) => {
+  await page.goto('/Deutsch-Trainer/');
+  await page.locator('.start').click();
+  await page.getByText('Показать ответ', { exact: true }).click();
+  await page.locator('.grade-1').click();
+  const saved = async () =>
+    page.evaluate(async () => {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const r = indexedDB.open('fluency-v1');
+        r.onsuccess = () => resolve(r.result);
+        r.onerror = () => reject(r.error);
+      });
+      try {
+        return await new Promise<{ card: string; count: number }>((resolve, reject) => {
+          const r = db.transaction('state').objectStore('state').get('main');
+          r.onsuccess = () =>
+            resolve({ card: JSON.stringify(r.result.value.cards['1']), count: r.result.value.events.length });
+          r.onerror = () => reject(r.error);
+        });
+      } finally {
+        db.close();
+      }
+    });
+  await expect.poll(async () => (await saved()).count).toBe(1);
+  const first = await saved();
+  expect(JSON.parse(first.card).reps).toBe(1);
+  await page.reload();
+  await page.locator('#activity').selectOption('speed');
+  await page.locator('.start').click();
+  await page.getByLabel('Ответ по-немецки').fill('Ich bin gleich da');
+  await page.getByRole('button', { name: 'Проверить', exact: true }).click();
+  await page.getByRole('button', { name: 'Дальше →' }).click();
+  await expect.poll(saved).toEqual({ card: first.card, count: 2 });
+  await page.reload();
+  await expect(page.locator('.daily-limits')).toContainText('1 / 10');
+  await expect(page.locator('.daily-limits')).toContainText('0 / 100');
+  await page.getByRole('button', { name: 'Открыть меню' }).click();
+  await page.getByRole('button', { name: 'Настройки', exact: true }).click();
+  await page.evaluate(() => localStorage.setItem('fluency-ai-keys-v1', JSON.stringify([{provider:'gemini',apiKey:'TEST_SECRET_UNRELATED',enabled:false}])));
+  const pending = page.waitForEvent('download');
+  await page.getByRole('button', { name: /Экспорт резервной копии/ }).click();
+  const stream = await (await pending).createReadStream();
+  let json = '';
+  stream.setEncoding('utf8');
+  for await (const data of stream) json += data;
+  expect(json).not.toContain('TEST_SECRET_UNRELATED');
+  const backup = JSON.parse(json);
+  expect(backup.cards['1']).toMatchObject({ reps: 1, due: JSON.parse(first.card).due });
+  expect(backup.events[1]).toMatchObject({ practice: true, activity: 'speed', ok: true });
+});
