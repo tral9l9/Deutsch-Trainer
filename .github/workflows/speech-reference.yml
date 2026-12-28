@@ -20,7 +20,7 @@ jobs:
           node-version: '22'
       - name: Install pinned reference packages
         run: |
-          python -m pip install pronunciada==1.6.0
+          python -m pip install pronunciada==1.6.0 scipy==1.15.3
           mkdir -p /tmp/speech-reference
           cd /tmp/speech-reference
           npm install --ignore-scripts --save-exact pronunciada@1.6.0
