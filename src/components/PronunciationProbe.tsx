@@ -1,3 +1,4 @@
+import {trackWorker,inference,invalidate} from './PerformancePanel';
 import {modelFiles} from './modelFiles';
 
 // No remote imports or implicit model downloads.
@@ -16,7 +17,7 @@ export function PronunciationProbe({recording}:{recording?:Blob}){
  for(const n of ['index.mjs','pronunciada-module.mjs','pronunciada-module.wasm','model.onnx','pronunciada-de.bin','target.json']){
  R('Загрузка / проверка '+n);list.push(await get(n));
  }
- F(list.filter(f=>f.name!=='target.json'));T(list.find(f=>f.name==='target.json'));R('Готово. Произнесите: Kannst du mir kurz helfen?');
+ get.done();F(list.filter(f=>f.name!=='target.json'));T(list.find(f=>f.name==='target.json'));R('Готово. Произнесите: Kannst du mir kurz helfen?');
  }catch(e){R(String(e))}finally{L(false)}
  }
  const urls=useRef<string[]>([]);
@@ -39,11 +40,11 @@ export function PronunciationProbe({recording}:{recording?:Blob}){
  const offline=new OfflineAudioContext(1,Math.ceil(decoded.duration*16000),16000);const source=offline.createBufferSource();source.buffer=decoded;source.connect(offline.destination);source.start();const samples=(await offline.startRendering()).getChannelData(0);
  if(!alive.current)return;
  const script=URL.createObjectURL(new Blob([`self.onmessage=async({data:d})=>{let scorer;try{const api=await import(d.entry);const t=performance.now();scorer=await api.createScorer({lang:'de',model:d.model,bundle:d.bundle,locateFile:()=>d.wasm});const initMs=performance.now()-t;const a=performance.now();const result=scorer.score(d.samples,d.expected);const scoreMs=performance.now()-a;self.postMessage({initMs,scoreMs,rtf:scoreMs/(d.samples.length/16),result})}catch(e){self.postMessage({error:String(e)})}finally{scorer?.free()}}`],{type:'text/javascript'}));urls.current.push(script);
- if(!alive.current){cleanup();return}const w=new Worker(script,{type:'module'});worker.current=w;
- w.onmessage=e=>{R(JSON.stringify(e.data,null,2));cleanup();B(false)};
+ if(!alive.current){cleanup();return}const w=trackWorker('Pronunciada',new Worker(script,{type:'module'}));worker.current=w;
+ w.onmessage=e=>{inference('Pronunciada',e.data);R(JSON.stringify(e.data,null,2));cleanup();B(false)};
  w.onerror=e=>{R(e.message||'Ошибка Worker');cleanup();B(false)};
  w.postMessage({entry,wasm,model,bundle,samples,expected},[model,bundle,samples.buffer]);
  }catch(e){R(String(e));cleanup();B(false)}
  }
- return <section><h3>Pronunciada · локальный эксперимент</h3><p>Запишите фразу «Kannst du mir kurz helfen?» и загрузите модель.</p><button disabled={busy||loading} onClick={load}>Загрузить Pronunciada и тестовую фразу</button><button disabled={busy||loading} onClick={async()=>{await caches.delete('speech-lab-pronunciada-1.6.0');F([]);T(undefined);R('Кэш удалён')}}>Удалить кэш</button><p>{recording?'Доступна запись из Speech Lab (или выберите другой файл).':'Сделайте запись выше или выберите файл.'}</p><label>Запись<input type="file" accept="audio/*" disabled={busy} onChange={e=>A(e.target.files?.[0])}/></label><button disabled={busy||loading||(!audio&&!recording)||!target||files.length<5} onClick={run}>Запустить локальную оценку</button><pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{result}</pre></section>
+ return <section><h3>Pronunciada · локальный эксперимент</h3><p>Запишите фразу «Kannst du mir kurz helfen?» и загрузите модель.</p><button disabled={busy||loading} onClick={load}>Загрузить Pronunciada и тестовую фразу</button><button disabled={busy||loading} onClick={async()=>{await caches.delete('speech-lab-pronunciada-1.6.0');invalidate();F([]);T(undefined);R('Кэш удалён')}}>Удалить кэш</button><p>{recording?'Доступна запись из Speech Lab (или выберите другой файл).':'Сделайте запись выше или выберите файл.'}</p><label>Запись<input type="file" accept="audio/*" disabled={busy} onChange={e=>A(e.target.files?.[0])}/></label><button disabled={busy||loading||(!audio&&!recording)||!target||files.length<5} onClick={run}>Запустить локальную оценку</button><pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{result}</pre></section>
 }

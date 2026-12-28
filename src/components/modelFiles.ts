@@ -1,4 +1,6 @@
+import {loading} from './PerformancePanel';
 export async function modelFiles(folder:string, version:string, signal:AbortSignal){
+ const stats=loading(folder);
  const cache=await caches.open(version);
  const base=new URL(import.meta.env.BASE_URL+'speech-models/'+folder+'/',location.origin);
  async function read(name:string){
@@ -12,7 +14,7 @@ export async function modelFiles(folder:string, version:string, signal:AbortSign
  const manifest=await read('manifest.json');
  const hashes=JSON.parse(await manifest.blob.text());
  if(!manifest.hit)await cache.put(manifest.url,new Response(manifest.blob));
- return async(name:string)=>{
+ const get=async(name:string)=>{
    const {url,hit,blob}=await read(name);
    signal.throwIfAborted();
    const digest=await crypto.subtle.digest('SHA-256',await blob.arrayBuffer());
@@ -22,9 +24,11 @@ export async function modelFiles(folder:string, version:string, signal:AbortSign
      throw Error('Ошибка проверки '+name+'. Повторите загрузку с интернетом.');
    }
    signal.throwIfAborted();
-   if(!hit)await cache.put(url,new Response(blob));
+   if(!hit)await cache.put(url,new Response(blob,{headers:{'x-lab-size':String(blob.size)}}));
    signal.throwIfAborted();
+   stats.file(blob.size,!!hit);
    const type=name.endsWith('.js')||name.endsWith('.mjs')?'text/javascript':name.endsWith('.wasm')?'application/wasm':blob.type;
    return new File([blob],name,{type});
  };
+ return Object.assign(get,{done:stats.done});
 }
