@@ -4,6 +4,22 @@ import React,{useEffect,useRef,useState} from 'react';
 export function PronunciationProbe({recording}:{recording?:Blob}){
  const [files,F]=useState<File[]>([]),[audio,A]=useState<File>(),[target,T]=useState<File>(),[result,R]=useState(''),[busy,B]=useState(false);
  const worker=useRef<Worker|null>(null);
+ const [loading,L]=useState(false);
+ async function load(){
+ L(true);R('Загрузка проверенных файлов');
+ try{
+ const base=new URL(import.meta.env.BASE_URL+'speech-models/pronunciada/',location.origin);
+ const cache=await caches.open('speech-lab-pronunciada-1.6.0');
+ const get=async(n:string)=>{const u=new URL(n,base).href;const hit=await cache.match(u);if(hit)return hit;const res=await fetch(u,{cache:'no-store'});if(!res.ok)throw Error('HTTP '+res.status+' '+n);return res};
+ const manifest=await (await get('manifest.json')).json();
+ const list:File[]=[];
+ for(const n of ['index.mjs','pronunciada-module.mjs','pronunciada-module.wasm','model.onnx','pronunciada-de.bin','target.json']){
+ R('Загрузка / проверка '+n);const b=await (await get(n)).blob();const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await b.arrayBuffer()))).map(x=>x.toString(16).padStart(2,'0')).join('');if(hash!==manifest[n])throw Error('SHA-256 mismatch '+n);
+ await cache.put(new URL(n,base).href,new Response(b));list.push(new File([b],n,{type:n.endsWith('.mjs')?'text/javascript':n.endsWith('.wasm')?'application/wasm':b.type}));
+ }
+ await cache.put(new URL('manifest.json',base).href,new Response(JSON.stringify(manifest)));F(list.filter(f=>f.name!=='target.json'));T(list.find(f=>f.name==='target.json'));R('Готово. Произнесите: Kannst du mir kurz helfen?');
+ }catch(e){R(String(e))}finally{L(false)}
+ }
  const urls=useRef<string[]>([]);
  function cleanup(){worker.current?.terminate();worker.current=null;urls.current.forEach(u=>URL.revokeObjectURL(u));urls.current=[]}
  useEffect(()=>()=>cleanup(),[]);
@@ -28,5 +44,5 @@ export function PronunciationProbe({recording}:{recording?:Blob}){
  w.postMessage({entry,wasm,model,bundle,samples,expected},[model,bundle,samples.buffer]);
  }catch(e){R(String(e));cleanup();B(false)}
  }
- return <section><h3>Pronunciada · локальный эксперимент</h3><p>Только доверенные файлы версии 1.6.0: index.mjs, pronunciada-module.mjs, pronunciada-module.wasm, model.onnx, pronunciada-de.bin. Выберите запись до 15 секунд и JSON фонем из Python. Результат экспериментальный.</p><label>Файлы движка и модели<input type="file" multiple disabled={busy} onChange={e=>F(Array.from(e.target.files||[]))}/></label><p>{recording?'Доступна запись из Speech Lab (или выберите другой файл).':'Сделайте запись выше или выберите файл.'}</p><label>Запись<input type="file" accept="audio/*" disabled={busy} onChange={e=>A(e.target.files?.[0])}/></label><label>Фонетическая цель JSON<input type="file" accept=".json" disabled={busy} onChange={e=>T(e.target.files?.[0])}/></label><button disabled={busy||(!audio&&!recording)||!target||files.length<5} onClick={run}>Запустить локальную оценку</button><pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{result}</pre></section>
+ return <section><h3>Pronunciada · локальный эксперимент</h3><p>Только доверенные файлы версии 1.6.0: index.mjs, pronunciada-module.mjs, pronunciada-module.wasm, model.onnx, pronunciada-de.bin. Выберите запись до 15 секунд и JSON фонем из Python. Результат экспериментальный.</p><button disabled={busy||loading} onClick={load}>Загрузить Pronunciada и тестовую фразу</button><button disabled={busy||loading} onClick={async()=>{await caches.delete('speech-lab-pronunciada-1.6.0');F([]);T(undefined);R('Кэш удалён')}}>Удалить кэш</button><label>Файлы движка и модели<input type="file" multiple disabled={busy} onChange={e=>F(Array.from(e.target.files||[]))}/></label><p>{recording?'Доступна запись из Speech Lab (или выберите другой файл).':'Сделайте запись выше или выберите файл.'}</p><label>Запись<input type="file" accept="audio/*" disabled={busy} onChange={e=>A(e.target.files?.[0])}/></label><label>Фонетическая цель JSON<input type="file" accept=".json" disabled={busy} onChange={e=>T(e.target.files?.[0])}/></label><button disabled={busy||loading||(!audio&&!recording)||!target||files.length<5} onClick={run}>Запустить локальную оценку</button><pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{result}</pre></section>
 }
