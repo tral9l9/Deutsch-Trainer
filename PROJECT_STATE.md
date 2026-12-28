@@ -77,3 +77,6 @@
 - 100 lemmas and examples from the existing starter deck plus anrufen, warten, zuhören. 122 teaching patterns across 103 entries. Own principal parts, Russian glosses, selective constructions and additional bilingual examples. No complete coverage of senses or mandatory/optional argument combinations claimed. Not a copy of the IDS database.
 - Structural reference https://grammis.ids-mannheim.de/verbvalenz. Spot checks in IDS grammis /verbs/view/400561/2, 400306/1, 401186/2, 400445, 400611/1 and /2, 401123, 400292. No complete expert validation. Next: verify further senses individually, extend according to spoken frequency.
 - Search, filters, audio and recall in База. Post-answer lookup guarded by original DE/RU. No FSRS, schema, key, Android or dependency changes. Local types passed, duplicate schreiben gloss fixed after unit check. Final tests and deploy tracked by GitHub Actions.
+
+## 2026-12-28 · Dictionary maintenance
+- Read [VALENCY_GUIDE.md](VALENCY_GUIDE.md) before extending verb data. Baseline bbb3127 passed 46 unit tests and 14 browser tests. Documentation only.
