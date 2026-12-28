@@ -13,10 +13,11 @@ export function SpeechLab(){
  function stop(){clearTimeout(timer.current);if(recorder.current?.state==='recording')recorder.current.stop();stream.current?.getTracks().forEach(t=>t.stop());stream.current=null;}
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;generation.current++;stop();if(objectUrl.current)URL.revokeObjectURL(objectUrl.current)}},[]);
  async function probe(){
- const result:Record<string,unknown>={secureContext:isSecureContext,online:navigator.onLine,isolated:crossOriginIsolated,wasm:typeof WebAssembly!=='undefined',worker:typeof Worker!=='undefined',indexedDB:typeof indexedDB!=='undefined',microphone:!!navigator.mediaDevices?.getUserMedia,audioWorklet:typeof AudioWorkletNode!=='undefined',mediaRecorder:typeof MediaRecorder!=='undefined'};
+ const simd=typeof WebAssembly!=='undefined'&&WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,10,22,1,20,0,253,12,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,11]));
+ const result:Record<string,unknown>={simd,secureContext:isSecureContext,online:navigator.onLine,isolated:crossOriginIsolated,wasm:typeof WebAssembly!=='undefined',worker:typeof Worker!=='undefined',indexedDB:typeof indexedDB!=='undefined',microphone:!!navigator.mediaDevices?.getUserMedia,audioWorklet:typeof AudioWorkletNode!=='undefined',mediaRecorder:typeof MediaRecorder!=='undefined'};
  try{result.storage=await navigator.storage.estimate();result.persisted=await navigator.storage.persisted();result.opfs=!!(await navigator.storage.getDirectory());}catch(e){result.storageError=String(e)}
  if(typeof MediaRecorder!=='undefined')result.formats=['audio/webm;codecs=opus','audio/ogg;codecs=opus','audio/mp4'].filter(x=>MediaRecorder.isTypeSupported(x));
- if(alive.current)setReport(result);
+ if(alive.current)setReport(v=>({...v,...result}));
  }
  async function record(){
  const g=++generation.current;setStatus('Запрос микрофона');
@@ -26,8 +27,8 @@ export function SpeechLab(){
  stream.current=s;
  const r=new MediaRecorder(s);recorder.current=r;const chunks:Blob[]=[];const start=performance.now();
  r.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
- r.onstop=()=>{if(!alive.current||g!==generation.current)return;const b=new Blob(chunks,{type:r.mimeType});if(objectUrl.current)URL.revokeObjectURL(objectUrl.current);objectUrl.current=URL.createObjectURL(b);setUrl(objectUrl.current);setReport(v=>({...v,recording:{bytes:b.size,mime:b.type,elapsedMs:Math.round(performance.now()-start)}}));setStatus('Запись завершена');};
- r.onerror=()=>{stop();if(alive.current)setStatus('Ошибка записи')};
+ r.onstop=()=>{clearTimeout(timer.current);stream.current?.getTracks().forEach(t=>t.stop());stream.current=null;if(!alive.current||g!==generation.current)return;const b=new Blob(chunks,{type:r.mimeType});if(objectUrl.current)URL.revokeObjectURL(objectUrl.current);objectUrl.current=URL.createObjectURL(b);setUrl(objectUrl.current);setReport(v=>({...v,recording:{bytes:b.size,mime:b.type,elapsedMs:Math.round(performance.now()-start)}}));setStatus('Запись завершена');};
+ r.onerror=()=>{generation.current++;stop();if(alive.current)setStatus('Ошибка записи')};
  r.start();setStatus('Запись');timer.current=setTimeout(stop,30000);
  }catch(e){stop();if(alive.current)setStatus(String(e))}
  }
