@@ -275,7 +275,6 @@ export function App() {
           ◐
         </button>
         <FullscreenButton onError={M} />
-        <a className="quiet" href={import.meta.env.BASE_URL + (kern ? '' : '?base=kern')}>{kern ? 'Kern-1000 → Основная' : 'Основная → Kern-1000'}</a>
       </header>
       {message && (
         <aside role="status">
@@ -349,7 +348,10 @@ export function App() {
           />
         )
       ) : tab === 'База' ? (
+        <>
+          <label>Учебная база<select aria-label="Учебная база" value={kern?'kern':'main'} onChange={e=>{window.location.href=import.meta.env.BASE_URL+(e.target.value==='kern'?'?base=kern':'')}}><option value="main">Основная база</option><option value="kern">Kern-1000</option></select></label>
         <LibraryTab cards={s.cards} events={s.events} onBulk={async items=>{const map=new Map(items.map(p=>[p.id,p]));const next={...s,phrases:s.phrases.map(p=>map.get(p.id)||p)};await persist(next);persisted.current=next;S(next)}} key={shared?.nonce||'library'} shared={shared} onSharedConsumed={()=>setShared(undefined)} phrases={s.phrases} speak={speak} onSave={async p=>{const next={...s,phrases:s.phrases.some(x=>x.id===p.id)?s.phrases.map(x=>x.id===p.id?p:x):[...s.phrases,p]};await persist(next);persisted.current=next;S(next)}} onStudy={list=>begin(queue(list,s.cards,Math.max(0,s.limits[0]-newUsed),Math.max(0,s.limits[1]-oldUsed)))} />
+        </>
       ) : tab === 'Прогресс' ? (
         <ProgressTab
           cards={s.cards}
