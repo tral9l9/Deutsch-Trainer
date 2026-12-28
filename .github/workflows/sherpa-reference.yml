@@ -34,6 +34,23 @@ jobs:
             find "$name" -name '*.wasm' -exec sha256sum {} + | tee -a hashes.txt
             test -n "$(find "$name" -name '*.wasm' -print -quit)"
           done
+      - name: Prepare optional application model assets
+        run: |
+          mkdir -p speech-models/thorsten
+          python3 - <<'PY'
+          import pathlib, hashlib, json, shutil
+          root=pathlib.Path('sherpa-report')
+          dest=pathlib.Path('speech-models/thorsten')
+          names=['sherpa-onnx-tts.js','sherpa-onnx-wasm-main-tts.js','sherpa-onnx-wasm-main-tts.wasm','sherpa-onnx-wasm-main-tts.data']
+          manifest={}
+          for name in names:
+              paths=list(root.rglob(name))
+              assert len(paths)==1, paths
+              target=dest/name
+              shutil.copyfile(paths[0],target)
+              manifest[name]=hashlib.file_digest(target.open('rb'),'sha256').hexdigest()
+          (dest/'manifest.json').write_text(json.dumps(manifest,indent=2))
+          PY
       - name: Real German TTS in Chromium
         run: |
           set -euo pipefail
@@ -76,6 +93,10 @@ jobs:
             console.log(JSON.stringify({initMs,...metrics}));
           } finally {await browser.close()}
           JS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: thorsten-verified-assets
+          path: speech-models/
       - uses: actions/upload-artifact@v4
         if: always()
         with:
