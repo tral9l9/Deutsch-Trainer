@@ -5,6 +5,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 concurrency:
@@ -23,6 +24,38 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test
+      # Only publish the specific tested preview. Keep the trainer deployable after expiry.
+      - name: Check preview availability
+        id: lab
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/52303192358/artifacts" \
+            --jq '.artifacts[] | select(.name=="speech-lab-preview" and .expired==false) | "available=yes"' >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        if: steps.lab.outputs.available == 'yes'
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52303192358
+          name: speech-lab-preview
+          path: dist/speech-lab
+      - name: Verify combined site
+        if: steps.lab.outputs.available == 'yes'
+        run: |
+          cat scripts/speech-licenses.txt >> dist/speech-lab/credits.txt
+          python3 - <<'PY'
+          import json, pathlib
+          p = pathlib.Path('dist/speech-lab/speech-models/asr/manifest.json')
+          hashes = json.loads(p.read_text())
+          del hashes['sherpa-onnx-wasm-main-vad-asr.data']
+          p.write_text(json.dumps(hashes))
+          PY
+          test -s dist/index.html
+          grep -q '/Deutsch-Trainer/speech-lab/assets/' dist/speech-lab/index.html
+          for engine in thorsten vad asr pronunciada; do
+            test -s "dist/speech-lab/speech-models/$engine/manifest.json"
+          done
+          test ! -e dist/speech-lab/speech-models/asr/sherpa-onnx-wasm-main-vad-asr.data
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

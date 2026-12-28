@@ -93,3 +93,6 @@
 
 ## 2026-12-28 — Банк отложенных идей
 [FUTURE_IDEAS.md](FUTURE_IDEAS.md) — единый реестр дополнений после завершения основного проекта. F-001 Intelligent Language Mining; F-002 Interactive Reading & Speech Trainer. Не включать в текущий план, не возвращаться к исследованию без отдельного решения пользователя. Новые идеи по запросу добавлять в этот файл. Следующий этап по-прежнему 4.0 Speech Lab. Только документация.
+
+### 2026-12-28 — Speech Lab mobile test build
+Separate /Deutsch-Trainer/speech-lab/ from feature/speech-lab e1aafb1. CI 52303192358, preview artifact 18054281028 (206944401 bytes), memory 18054530138. 47 unit tests passed. Chromium 360px with synthetic microphone passed online and offline page reload for TTS, VAD, ASR and Pronunciada. Sampled aggregate Chromium peak RSS (MiB): 1219.0, 892.1, 1554.7, 1364.8 respectively (TTS measured online only). Removed 104271045 bytes of unused ASR data. No claim of phone measurements, full RAM reclamation or accuracy. Pages workflow includes tested archive while available (expires 2027-03-28, next deploy after expiry drops preview). Main service worker excludes lab navigations. Next: verify Pages and real phone microphone, offline restart, memory and human German. No changes to learning data or native code.
