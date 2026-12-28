@@ -1,4 +1,4 @@
-import {useState,useRef,useEffect} from 'react';
+import React,{useState,useRef,useEffect} from 'react';
 const names=['sherpa-onnx-vad.js','sherpa-onnx-wasm-main-vad.js','sherpa-onnx-wasm-main-vad.wasm','sherpa-onnx-wasm-main-vad.data'];
 export function VadProbe({recording}:{recording?:Blob}){
  const [status,S]=useState(''),[busy,B]=useState(false);
