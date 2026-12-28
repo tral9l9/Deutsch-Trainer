@@ -4,3 +4,4 @@ date,stage,source,deck_size,unit_tests,browser_tests,notes
 2026-12-28,pwa-only,1cb8588,108,,,"Android development paused; APK manual dispatch only; native code retained; no local tests or corpus processing for CI-only change."
 2026-12-28,roadmap-handoff,7a7fe93,108,,,"Documentation only; consolidated chat decisions and proposed roadmap; no tests or corpus processing."
 2026-12-28,pwa-interface,3c71b71,108,,,"GitHub source changes; CI pending; no APK or corpus processing"
+2026-12-28,pwa-interface-fix,83199c0,108,,10,"Build passed; 10/11 browser tests passed; fixed locator collision and added resume regression; new CI pending"

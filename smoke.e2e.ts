@@ -220,7 +220,7 @@ test('speech response uses de-DE and can be corrected before checking', async ({
 test('extra practice leaves a scheduled FSRS card intact across reload and export', async ({ page }) => {
   await page.goto('/Deutsch-Trainer/');
   await page.locator('.start').click();
-  await page.getByText('Показать ответ', { exact: true }).click();
+  await page.getByRole('button', { name: 'Показать ответ', exact: true }).click();
   await page.locator('.grade-1').click();
   const saved = async () =>
     page.evaluate(async () => {
@@ -332,3 +332,18 @@ test('photo generation sends compressed image to configured Gemini after explici
  await page.getByRole('button',{name:'Сохранить карточку'}).click();
  await expect(page.getByText('die Tasse',{exact:true})).toBeVisible();
 });
+
+ test('paused training and interface preferences survive reload', async ({page})=>{
+ await page.goto('/Deutsch-Trainer/');
+ await page.getByRole('button',{name:'Начать тренировку ↗'}).click();
+ await page.getByText('Интерфейс обучения',{exact:true}).click();
+ await page.getByLabel('Focus Mode').check();
+ await expect(page.locator('main')).toHaveClass(/study-focus/);
+ await page.getByRole('button',{name:'Пауза',exact:true}).click();
+ await expect(page.getByRole('button',{name:/Продолжить тренировку/})).toBeVisible();
+ await expect.poll(()=>page.evaluate(async()=>{const db=await new Promise<IDBDatabase>((resolve,reject)=>{const q=indexedDB.open('fluency-v1');q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error)});try{return await new Promise(resolve=>{const q=db.transaction('state').objectStore('state').get('main');q.onsuccess=()=>resolve(q.result?.value?.resume?.index)})}finally{db.close()}})).toBe(0);
+ await page.reload();
+ await page.getByRole('button',{name:/Продолжить тренировку/}).click();
+ await expect(page.locator('main')).toHaveClass(/study-focus/);
+ await expect(page.getByRole('button',{name:'Проверить',exact:true})).toBeVisible();
+ });

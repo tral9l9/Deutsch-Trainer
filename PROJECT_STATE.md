@@ -48,3 +48,5 @@
 
 ## 2026-12-28 · PWA interface v1
 - Added persistent queue checkpoint in existing main state, resume button, pause, UI preferences, focus/compact, gesture pause/reveal, rating vibration, handed rating layout, text size, keyboard and landscape CSS. Current unfinished answer restarts; completed answers and checkpoint share the same state write. Backup serializer unchanged. No native files or dependencies changed. CI pending; device checks pending.
+
+- CI 83199c0: Build success; Pages blocked by Playwright strict locator collision (gesture option and answer button), 10/11 passed. Renamed option, narrowed locator to button, added pause/reload and focus persistence regression; new CI pending.

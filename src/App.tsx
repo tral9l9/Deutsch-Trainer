@@ -246,7 +246,7 @@ export function App() {
   }
   return (
     <main className={`study-shell ${prefs.compact?'study-compact':''} ${prefs.focus&&tab==='Тренировка'?'study-focus':''} hand-${prefs.hand}`} style={{fontSize:`${prefs.font}%`}}>
-      {!isAndroid()&&<StudyControls prefs={prefs} onChange={setPrefs} training={tab==='Тренировка'} onPause={()=>T('Сегодня')}/>}
+      {!isAndroid()&&<StudyControls prefs={prefs} onChange={setPrefs} training={tab==='Тренировка'} onPause={()=>{window.speechSynthesis?.cancel();T('Сегодня')}}/>}
       <header>
         <div className="logo">D.</div>
         <div>
