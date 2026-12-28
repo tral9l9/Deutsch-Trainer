@@ -1,4 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { isAndroid,nano } from './lib/native';
+import { isGerman } from './lib/cardStudio';
 import { FullscreenButton } from './components/FullscreenButton';
 import { practiceList, weakItems, histories, type Activity } from './lib/activities';
 import { Practice } from './components/Practice';
@@ -52,11 +54,15 @@ export function App() {
     [session, Q] = useState<Phrase[]>([]),
     [index, I] = useState(0),
     [message, M] = useState('');
+  const [shared, setShared] = useState<{text?:string;image?:string;nonce:number}>();
+  useEffect(()=>{if(!isAndroid())return;let alive=true;const take=()=>nano.consumeShared().then(v=>{if(alive&&(v.text||v.image)){setShared({...v,nonce:Date.now()});T('База')}}).catch(e=>{if(alive)M(String(e))});const listener=nano.addListener('shared',take).catch(()=>undefined);take();window.addEventListener('focus',take);document.addEventListener('visibilitychange',take);return()=>{alive=false;void listener.then(x=>x?.remove());window.removeEventListener('focus',take);document.removeEventListener('visibilitychange',take)}},[]);
   const [practice, setPractice] = useState<Activity | 'correction' | null>(null);
   const [last, setLast] = useState<{ n: number; correct: number }>();
   const [practiceCorrect, setPracticeCorrect] = useState(0);
   const history = useMemo(() => histories(s.events), [s.events]);
-  const failed = s.phrases.filter((p) => history.get(p.id)?.at(-1)?.ok === false);
+  const active = s.phrases.filter(p=>!p.archived);
+  const german = active.filter(isGerman);
+  const failed = active.filter((p) => history.get(p.id)?.at(-1)?.ok === false);
   const [speed, Speed] = useState(() => Math.max(0.7, Math.min(1.2, Number(readSpeed()) || 0.9)));
   useEffect(() => {
     let alive = true;
@@ -68,8 +74,7 @@ export function App() {
           S({
             ...v.value,
             phrases: [
-              ...defaults.phrases,
-              ...v.value.phrases.filter((p: Phrase) => !defaults.phrases.some((x) => x.id === p.id)),
+              ...new Map<string,Phrase>([...defaults.phrases,...v.value.phrases].map((p:Phrase)=>[p.id,p])).values(),
             ],
           });
         R(true);
@@ -109,7 +114,7 @@ export function App() {
     return { newUsed: n, oldUsed: o };
   }, [s.events]);
   const due = queue(
-    s.phrases,
+    active,
     s.cards,
     Math.max(0, s.limits[0] - newUsed),
     Math.max(0, s.limits[1] - oldUsed),
@@ -153,18 +158,18 @@ export function App() {
     }
     window.scrollTo(0, 0);
   }
-  function speak(text: string) {
+  function speak(text: string, lang = 'de-DE') {
     if (!('speechSynthesis' in window)) {
       M('Озвучка недоступна');
       return;
     }
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'de-DE';
+    u.lang = lang;
     u.rate = speed;
     u.onerror = (e) => {
       if (!['interrupted', 'canceled'].includes(e.error))
-        M('Озвучка недоступна. Проверь немецкий голос на устройстве.');
+        M('Озвучка недоступна. Проверь голос для выбранного языка на устройстве.');
     };
     speechSynthesis.speak(u);
   }
@@ -192,9 +197,10 @@ export function App() {
     S((v) => ({ ...v, phrases: [...v.phrases, ...added] }));
     Q((v) => [...v, ...added]);
   }
-  function exportData() {
+  async function exportData() {
     try {
       const json = serializeBackup(s);
+      if(isAndroid()){await nano.saveBackup({json});M('Резервная копия без настроек ИИ сохранена');return;}
       const a = document.createElement('a');
       const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
       a.href = url;
@@ -269,7 +275,7 @@ export function App() {
           onFree={() => T('Голос')}
           onPractice={(kind) => {
             const list =
-              kind === 'repair' ? weakItems(s.phrases, s.events, s.cards).map((x) => x.p) : s.phrases;
+              kind === 'repair' ? weakItems(german, s.events, s.cards).map((x) => x.p) : german;
             begin(practiceList(list, s.events, kind, s.cards), kind);
           }}
         />
@@ -291,7 +297,7 @@ export function App() {
               kind={practice}
               index={index}
               last={index + 1 === session.length}
-              pool={s.phrases}
+              pool={german}
               speak={speak}
               onFinish={practiceResult}
             />
@@ -300,7 +306,7 @@ export function App() {
           <TrainingTab
             correction={practice === 'correction' ? practiceResult : undefined}
             phrase={session[index]}
-            phrases={s.phrases}
+            phrases={german}
             index={index}
             total={session.length}
             progress={s.cards[session[index].id]}
@@ -311,18 +317,18 @@ export function App() {
           />
         )
       ) : tab === 'База' ? (
-        <LibraryTab phrases={s.phrases} speak={speak} />
+        <LibraryTab key={shared?.nonce||'library'} shared={shared} onSharedConsumed={()=>setShared(undefined)} phrases={s.phrases} speak={speak} onSave={async p=>{const next={...s,phrases:s.phrases.some(x=>x.id===p.id)?s.phrases.map(x=>x.id===p.id?p:x):[...s.phrases,p]};await db.table('state').put({id:'main',value:next});S(next)}} onStudy={list=>begin(queue(list,s.cards,Math.max(0,s.limits[0]-newUsed),Math.max(0,s.limits[1]-oldUsed)))} />
       ) : tab === 'Прогресс' ? (
         <ProgressTab
           cards={s.cards}
           phrases={s.phrases}
-          onPractice={(list) => begin(list, 'repair')}
+          onPractice={(list) => begin(list.filter(p=>!p.archived&&isGerman(p)), 'repair')}
           events={s.events}
           learned={Object.keys(s.cards).length}
           total={s.phrases.length}
         />
       ) : tab === 'Голос' ? (
-        <VoiceTrainer phrases={s.phrases} />
+        <VoiceTrainer phrases={german} />
       ) : tab === 'Настройки ИИ' ? (
         <AISettings />
       ) : (

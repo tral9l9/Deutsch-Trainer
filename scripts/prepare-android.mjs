@@ -1,0 +1,13 @@
+import {existsSync, readFileSync, writeFileSync, copyFileSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
+const run=(args)=>execFileSync('npx',args,{stdio:'inherit'});
+if(!existsSync('android/app/build.gradle'))run(['cap','add','android']);
+const patch=(path,from,to)=>{let s=readFileSync(path,'utf8');if(s.includes(to))return;if(!s.includes(from))throw Error('Unexpected Android template: '+path);writeFileSync(path,s.replace(from,to));};
+patch('android/variables.gradle','minSdkVersion = 23','minSdkVersion = 26');
+patch('android/app/build.gradle','dependencies {',"dependencies {\n    implementation 'com.google.mlkit:genai-prompt:1.0.0'");
+patch('android/app/src/main/AndroidManifest.xml','android:allowBackup="true"','android:allowBackup="false"');
+patch('android/app/src/main/AndroidManifest.xml','<uses-permission android:name="android.permission.INTERNET" />','<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />');
+patch('android/app/src/main/AndroidManifest.xml','</intent-filter>','</intent-filter>\n            <intent-filter><action android:name="android.intent.action.SEND" /><category android:name="android.intent.category.DEFAULT" /><data android:mimeType="text/plain" /><data android:mimeType="image/*" /></intent-filter>');
+const target='android/app/src/main/java/de/tral9l9/deutschtrainer/';
+for(const f of ['MainActivity.java','NanoPlugin.java'])copyFileSync('native/'+f,target+f);
+run(['cap','sync','android']);

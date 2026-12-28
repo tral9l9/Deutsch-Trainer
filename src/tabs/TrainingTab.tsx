@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { isGerman } from '../lib/cardStudio';
 import { activities, profile } from '../lib/activities';
 import { labels } from '../lib/language';
 import { ChunkDrill } from '../components/ChunkDrill';
@@ -11,6 +12,7 @@ import { Rating, type Card } from '../lib/fsrs';
 import type { StudyEvent } from '../App';
 
 function toChunk(p: Phrase): Chunk | null {
+  if(!isGerman(p))return null;
   const x = p as Phrase & Partial<Chunk>;
   try {
     splitChunk(p.de);
@@ -38,7 +40,7 @@ export function TrainingTab(p: {
   total: number;
   progress?: Card;
   events: StudyEvent[];
-  speak: (s: string) => void;
+  speak: (s: string, lang?:string) => void;
   onRate: Rate;
   onAdd: (c: Chunk[]) => void;
 }) {
@@ -156,23 +158,25 @@ function LegacyDrill({
 }: {
   correction?: (d: AttemptDetails) => void;
   phrase: Phrase;
-  speak: (s: string) => void;
+  speak: (s: string, lang?:string) => void;
   onRate: Rate;
   progress?: Card;
 }) {
   const [show, S] = useState(false),
-    [shadow, SH] = useState(false);
+    [shadow, SH] = useState(false),
+    [reverse,Rev]=useState(false);
   return (
     <section>
-      <h2>{phrase.ru}</h2>
+      <div className="tool-row"><button aria-pressed={!reverse} disabled={show} onClick={()=>Rev(false)}>RU → язык</button><button aria-pressed={reverse} disabled={show} onClick={()=>Rev(true)}>Язык → RU</button></div>
+      <h2>{(reverse?phrase.de:phrase.ru).replace('|',' ')}</h2>
       {show ? (
         <>
-          <p>{phrase.de}</p>
+          <p>{(reverse?phrase.ru:phrase.de).replace('|',' ')}</p>{phrase.forms&&<small>{phrase.forms}</small>}{phrase.rule&&<p>{phrase.rule}</p>}{phrase.exampleDe&&<p>{phrase.exampleDe}<br/><small>{phrase.exampleRu}</small></p>}
           <div className="tool-row">
-            <button onClick={() => speak(phrase.de)}>Прослушать</button>
+            <button onClick={() => speak(phrase.de.replace('|',' '),phrase.language)}>Прослушать</button>
             <button onClick={() => SH((x) => !x)}>Shadowing</button>
           </div>
-          {shadow && <Shadowing text={phrase.de} speak={speak} />}
+          {shadow && <Shadowing text={phrase.de.replace('|',' ')} speak={s=>speak(s,phrase.language)} />}
           {correction ? (
             <div className="tool-row">
               <button onClick={() => correction({ practice: true, mode: 'legacy', errors: 1, hints: 0 })}>

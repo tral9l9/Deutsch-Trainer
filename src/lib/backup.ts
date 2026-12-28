@@ -43,9 +43,10 @@ export function validateBackup(v: any) {
     ids.add(p.id);
     const out: Record<string, unknown> = {};
     for (const k of textFields) out[k] = p[k];
-    for (const k of ['tag', 'source', 'government', 'IDS']) if (typeof p[k] === 'string') out[k] = p[k];
+    for (const k of ['tag', 'source', 'government', 'IDS', 'language', 'exampleDe', 'exampleRu']) if (typeof p[k] === 'string') out[k] = p[k];
     for (const k of ['rank', 'freq', 'block'])
       if (typeof p[k] === 'string' || Number.isFinite(p[k])) out[k] = p[k];
+    for (const k of ['favorite', 'archived']) if (typeof p[k] === 'boolean') out[k] = p[k];
     if (Array.isArray(p.distractors) && p.distractors.every((x: unknown) => typeof x === 'string'))
       out.distractors = [...p.distractors];
     return out;

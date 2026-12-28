@@ -267,3 +267,66 @@ test('extra practice leaves a scheduled FSRS card intact across reload and expor
   expect(backup.cards['1']).toMatchObject({ reps: 1, due: JSON.parse(first.card).due });
   expect(backup.events[1]).toMatchObject({ practice: true, activity: 'speed', ok: true });
 });
+
+test('card studio edits built-in cards, saves AI drafts and keeps favorites after reload',async({page})=>{
+ await page.setViewportSize({width:360,height:800});
+ await page.goto('/Deutsch-Trainer/');
+ const library=async()=>{await page.getByRole('button',{name:'Открыть меню'}).click();await page.getByRole('button',{name:'База',exact:true}).click()};
+ await library();
+ await page.getByRole('textbox',{name:'Поиск'}).fill('Ich bin gleich da');
+ const first=page.locator('section').first();
+ await first.getByRole('button',{name:'В избранное'}).click();
+ await first.getByRole('button',{name:'Изменить'}).click();
+ await page.getByLabel('Колода / тема').fill('Работа');
+ await page.getByLabel('Грамматика и объяснение').fill('Проверка редактора');
+ await page.getByRole('button',{name:'Сохранить карточку'}).click();
+ await expect(page.getByText('Проверка редактора')).toBeVisible();
+ await page.reload();await library();
+ await page.getByRole('button',{name:'★ Избранное'}).click();
+ await expect(page.getByText('Проверка редактора')).toBeVisible();
+ await page.getByRole('button',{name:'★ Избранное'}).click();
+ await page.getByRole('button',{name:'＋ Новая карточка / ИИ'}).click();
+ await page.getByText('✨ Создать с ИИ').click();
+ await page.getByLabel('Язык',{exact:true}).selectOption('zh-CN');
+ await page.getByLabel('Ответ JSON').fill(JSON.stringify({de:'你好',ru:'Привет',forms:'nǐ hǎo',rule:'Приветствие',exampleDe:'你好！',exampleRu:'Здравствуйте!'}));
+ await page.getByRole('button',{name:'Импортировать ответ ИИ'}).click();
+ await page.getByLabel('Колода / тема').fill('Китайский');
+ await page.getByRole('button',{name:'Сохранить карточку'}).click();
+ await page.getByRole('combobox',{name:'Язык'}).selectOption('zh-CN');
+ await expect(page.getByText('你好',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Учить выбранные по FSRS'}).click();
+ await page.getByRole('button',{name:'Показать ответ'}).click();
+ await expect(page.getByText('你好',{exact:true})).toBeVisible();
+ await page.locator('.grade-3').click();
+ await page.reload();await library();
+ await page.getByRole('combobox',{name:'Язык'}).selectOption('zh-CN');
+ await page.getByRole('button',{name:'В архив',exact:true}).click();
+ await expect(page.getByText('Найдено: 0')).toBeVisible();
+ await page.getByRole('button',{name:'Архив',exact:true}).click();
+ await expect(page.getByText('你好',{exact:true})).toBeVisible();
+});
+
+test('photo generation sends compressed image to configured Gemini after explicit action',async({page})=>{
+ await page.addInitScript(()=>localStorage.setItem('fluency-ai-keys-v1',JSON.stringify([{id:'1',label:'Test',provider:'gemini',model:'test',apiKey:'FAKE_KEY',enabled:true,status:'ok'}])));
+ let requests=0;
+ await page.route('https://generativelanguage.googleapis.com/**',async route=>{
+  requests++;
+  const data=route.request().postDataJSON();expect(data.contents[0].parts[1].inlineData.mimeType).toBe('image/jpeg');
+  await route.fulfill({json:{candidates:[{content:{parts:[{text:JSON.stringify({de:'die Tasse',ru:'чашка',forms:'die Tassen',rule:'Артикль die',exampleDe:'Die Tasse ist leer.',exampleRu:'Чашка пустая.'})}]}}]}});
+ });
+ await page.goto('/Deutsch-Trainer/');
+ await page.getByRole('button',{name:'Открыть меню'}).click();await page.getByRole('button',{name:'База',exact:true}).click();
+ await page.getByRole('button',{name:'＋ Новая карточка / ИИ'}).click();
+ await page.getByText('✨ Создать с ИИ').click();
+ const png=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=160;c.height=100;const ctx=c.getContext('2d')!;ctx.fillStyle='red';ctx.fillRect(0,0,160,100);return c.toDataURL('image/png').split(',')[1]});
+ const image=Buffer.from(png,'base64');
+ await page.getByLabel('Фото с камеры или галереи').setInputFiles({name:'test.png',mimeType:'image/png',buffer:image});
+ await expect(page.getByAltText('Фото для анализа')).toBeVisible();
+ expect(requests).toBe(0);
+ await page.getByLabel('Источник ИИ').selectOption('cloud');
+ await page.getByRole('button',{name:'Отправить в ИИ и создать'}).click();
+ await expect(page.getByLabel('Выражение',{exact:true})).toHaveValue('die Tasse');
+ expect(requests).toBe(1);
+ await page.getByRole('button',{name:'Сохранить карточку'}).click();
+ await expect(page.getByText('die Tasse',{exact:true})).toBeVisible();
+});
