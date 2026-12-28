@@ -29,7 +29,8 @@ type Store = {
   light: boolean;
   resume?: { ids:string[]; index:number; kind:Activity|'correction'|null; correct:number };
 };
-const db = new Dexie('fluency-v1');
+const kern = new URLSearchParams(window.location.search).get('base') === 'kern';
+const db = new Dexie(kern ? 'fluency-kern-1000-v1' : 'fluency-v1');
 db.version(1).stores({ state: 'id' });
 const defaults: Store = {
   phrases: deck.map((c) => ({
@@ -75,18 +76,30 @@ export function App() {
   const [speed, Speed] = useState(() => Math.max(0.7, Math.min(1.2, Number(readSpeed()) || 0.9)));
   useEffect(() => {
     let alive = true;
-    db.table('state')
-      .get('main')
-      .then((v) => {
+    async function openBase() {
+      const v = await db.table('state').get('main');
+      let initial = defaults;
+      if (kern) {
+        const response = await fetch(import.meta.env.BASE_URL + 'Kern-1000.json');
+        if (!response.ok) throw Error('Kern-1000: HTTP ' + response.status);
+        const phrases: Phrase[] = await response.json();
+        if (!Array.isArray(phrases) || !phrases.length || phrases.some(p => !p.id?.startsWith('kern-') || !p.de || !p.ru) || new Set(phrases.map(p=>p.id)).size !== phrases.length) throw Error('Некорректная база Kern-1000');
+        initial = {...defaults, phrases};
+      }
+      return {v, initial};
+    }
+    openBase()
+      .then(({v, initial}) => {
         if (!alive) return;
         if (v)
           S({
             ...v.value,
             phrases: [
-              ...new Map<string,Phrase>([...defaults.phrases,...v.value.phrases].map((p:Phrase)=>[p.id,p])).values(),
+              ...new Map<string,Phrase>([...initial.phrases,...v.value.phrases].map((p:Phrase)=>[p.id,p])).values(),
             ],
           });
-        const saved=readSession(v?.value?.resume, v?.value?.phrases || defaults.phrases);
+        else S(initial);
+        const saved=readSession(v?.value?.resume, v?.value?.phrases || initial.phrases);
         if(saved){Q(saved.list);I(saved.index);setPractice(saved.kind);setPracticeCorrect(saved.correct);}
         R(true);
       })
@@ -261,6 +274,7 @@ export function App() {
           ◐
         </button>
         <FullscreenButton onError={M} />
+        <a className="quiet" href={import.meta.env.BASE_URL + (kern ? '' : '?base=kern')}>{kern ? 'Kern-1000 → Основная' : 'Основная → Kern-1000'}</a>
       </header>
       {message && (
         <aside role="status">
