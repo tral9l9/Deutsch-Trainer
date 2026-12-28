@@ -366,3 +366,18 @@ test('transformations train case and speed accepts a reviewed alternative', asyn
   await page.locator('.practice button.primary').click();
   await expect(page.locator('.practice')).toContainText('Твой вариант принят');
 });
+
+test('offline verb dictionary separates senses and reveals examples on demand',async({page,context})=>{
+  await page.goto('/Deutsch-Trainer/');
+  await page.getByRole('button',{name:'Открыть меню'}).click();
+  await page.getByRole('button',{name:'База',exact:true}).click();
+  await context.setOffline(true);
+  await page.getByText('Словарь глаголов',{exact:false}).click();
+  await page.getByLabel('Поиск глагола').fill('geholfen');
+  await page.locator('.verb-list button').filter({hasText:'helfen'}).click();
+  await expect(page.locator('.verb-model')).toHaveText(['Dativ + (bei + Dativ)','gegen + Akkusativ']);
+  await page.getByText('Вспомнить без подсказок').click();
+  await expect(page.locator('.verb-example').first()).toBeHidden();
+  await page.getByText('Сверить ответ').first().click();
+  await expect(page.locator('.verb-example').first()).toContainText('Hilfst du mir');
+});

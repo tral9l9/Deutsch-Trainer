@@ -1,3 +1,5 @@
+import {VerbArticle} from './VerbBook';
+import {entryFor} from '../lib/valency';
 import { alternative } from '../lib/patterns';
 import { diagnose, feedbackFor } from '../lib/diagnostics';
 import { generateCross, explain } from '../lib/aiGeneration';
@@ -75,6 +77,7 @@ export function ChunkDrill({
       active.current = false;
     };
   }, []);
+  const entry=checked ? entryFor(card) : undefined;
   const [head, tail] = splitChunk(card.de),
     full = head + ' ' + tail;
   const assembled = picked.map((i) => b.tiles.find((t) => t.id === i)!.word).join(' ');
@@ -274,6 +277,7 @@ export function ChunkDrill({
           )}
         </>
       )}
+      {entry && <details><summary>Словарь · {entry.lemma}</summary><VerbArticle entry={entry} speak={speak}/></details>}
       {feedback && (
         <p className="drill-feedback" role="status">
           {feedback}

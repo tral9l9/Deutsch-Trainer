@@ -1,3 +1,5 @@
+import {VerbArticle} from './VerbBook';
+import {entryFor} from '../lib/valency';
 import { alternative, transform, frame } from '../lib/patterns';
 import { diagnose, feedbackFor } from '../lib/diagnostics';
 import React, { useEffect, useRef, useState } from 'react';
@@ -110,6 +112,7 @@ function Microphone({ onText }: { onText: (s: string) => void }) {
 }
 export function Practice({ phrase: p, pool, history, kind, previous, index, last, speak, onFinish }: Props) {
   const [task] = useState(() => (kind === 'mixed' ? chooseTask(p, history, pool, index, previous) : kind));
+  const entry=entryFor(p);
   const exercise = task === 'transform' ? transform(p,history) : undefined;
   const de = exercise?.target ?? plain(p.de),
     ru = plain(p.ru),
@@ -214,7 +217,7 @@ export function Practice({ phrase: p, pool, history, kind, previous, index, last
           </h1>
           <p>{exercise?.rule ?? ru}</p>
           {!exercise && alternative(p,typed) && <p>Твой вариант принят. Выше показан образец.</p>}
-          {(frame(p) || governmentRule(p)) && <a href="https://grammis.ids-mannheim.de/verbvalenz" target="_blank" rel="noreferrer">Проверить управление в E-VALBU ↗</a>}
+          {entry && <details><summary>Словарь · {entry.lemma}</summary><VerbArticle entry={entry} speak={speak}/></details>}
           <div className="result-note" role="status">
             {issue ? labels[issue] : 'Верно'} · {(elapsed / 1000).toFixed(1)} с
             {pair ? ' · ' + pair.split('→').reverse().join(' вместо ') : ''}

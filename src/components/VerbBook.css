@@ -1,0 +1,15 @@
+.verb-book,.verb-entry{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;margin:12px 0;overflow-wrap:anywhere;text-align:left}
+.verb-book summary,.verb-entry summary{cursor:pointer;font-weight:650;padding:8px 0}
+.verb-book[open]>*,.verb-entry a,.verb-entry small{display:block;margin:10px 0}
+.verb-entry a,.verb-model,.verb-list b{color:var(--accent)}
+.verb-list{max-height:42dvh;overflow-y:auto;overscroll-behavior:contain}
+.verb-list button,.verb-example{width:100%;text-align:left;background:transparent;padding:12px;border:0;border-bottom:1px solid var(--line);border-radius:0;color:inherit}
+.verb-list button:hover,.verb-example:hover{background:var(--line)}
+.verb-list b,.verb-model{display:block;font-size:1.05rem}
+.verb-book .verb-entry{padding:0;border:0}
+.verb-head,.verb-entry dl{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.verb-head h3{margin:0;font-size:1.6rem}
+.verb-entry dt,.verb-entry small{font-size:.84rem;color:var(--muted)}
+.verb-entry dd{margin:4px 0}
+.verb-entry section{margin:16px 0;padding-top:12px;border-top:1px solid var(--line)}
+.verb-entry p{margin:8px 0}
