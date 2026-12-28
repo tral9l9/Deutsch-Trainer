@@ -314,13 +314,13 @@ export function ChunkDrill({
           <button type="button" aria-pressed={selected.length===generated.length} onClick={()=>setSelected(selected.length===generated.length?[]:generated.map(c=>c.id))}>{selected.length===generated.length?'Снять выделение':'Выбрать все'} · {selected.length}/{generated.length}</button>
           {generated.map(c => {
             const chosen=selected.includes(c.id);
-            return <div key={c.id} style={{padding:'10px 0'}}>
+            return <div key={c.id} style={{padding:'6px 0',display:'flex',alignItems:'stretch',gap:8}}>
               <button type="button" aria-pressed={chosen} onClick={()=>setSelected(v=>v.includes(c.id)?v.filter(id=>id!==c.id):[...v,c.id])}
-                style={{width:'100%',textAlign:'left',padding:'16px',borderRadius:14,border:chosen?'2px solid #a3d65c':'2px solid transparent',boxShadow:chosen?'0 0 14px #a3d65655':'none',background:chosen?'#a3d65622':undefined}}>
+                style={{flex:1,minWidth:0,textAlign:'left',padding:'16px',borderRadius:14,border:chosen?'2px solid #a3d65c':'2px solid transparent',boxShadow:chosen?'0 0 14px #a3d65655':'none',background:chosen?'#a3d65622':undefined}}>
                 <strong style={{display:'block',fontSize:'1.25em',lineHeight:1.35}}>{c.de.replace('|',' ')}</strong>
                 <span style={{display:'block',fontSize:'1.1em',marginTop:6}}>{c.ru.replace('|',' ')}</span>
               </button>
-              <button type="button" onClick={()=>speak(c.de.replace('|',' '))}>Прослушать</button>
+              <button type="button" aria-label={'Прослушать: '+c.de.replace('|',' ')} title="Прослушать" style={{flex:'0 0 48px',width:48,minWidth:48,padding:8,display:'grid',placeItems:'center'}} onClick={()=>speak(c.de.replace('|',' '))}><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3zM16 9a4 4 0 010 6M19 6a8 8 0 010 12"/></svg></button>
             </div>;
           })}
           <div className="tool-row">

@@ -270,13 +270,16 @@ export function App() {
   }
   return (
     <main className={`study-shell ${prefs.compact?'study-compact':''} ${prefs.focus&&tab==='Тренировка'?'study-focus':''} hand-${prefs.hand}`} style={{fontSize:`${prefs.font}%`}}>
-      {!isAndroid()&&<StudyControls mode={mode} onMode={changeMode} prefs={prefs} onChange={setPrefs} training={tab==='Тренировка'} onPause={()=>{window.speechSynthesis?.cancel();T('Сегодня')}}/>}
-      <header>
+      <header style={{display:'grid',gridTemplateColumns:'minmax(0,1fr) auto minmax(0,1fr)',gap:6,alignItems:'center'}}>
+        <div style={{display:'flex',alignItems:'center',gap:6,minWidth:0}}>
         <div className="logo">D.</div>
         <div>
           <b>DEUTSCH</b>
           <small>Fluency</small>
         </div>
+        </div>
+        {!isAndroid()&&tab==='Тренировка'?<button aria-label="Пауза" title="Пауза" style={{width:44,minWidth:44,padding:8}} onClick={()=>{window.speechSynthesis?.cancel();T('Сегодня')}}>Ⅱ</button>:<span/>}
+        <div style={{display:'flex',justifyContent:'flex-end',alignItems:'center',gap:4}}>
         <button
           className="quiet"
           aria-label="Сменить тему"
@@ -285,6 +288,8 @@ export function App() {
           ◐
         </button>
         <FullscreenButton onError={M} />
+{!isAndroid()&&<StudyControls mode={mode} onMode={changeMode} prefs={prefs} onChange={setPrefs} training={tab==='Тренировка'} onPause={()=>{window.speechSynthesis?.cancel();T('Сегодня')}}/>}
+        </div>
       </header>
       {message && (
         <aside role="status">

@@ -111,3 +111,5 @@ Phone report v1 (31 events): three Whisper initializations 1.64–1.71 s, Pronun
 
 ## AI diagnostics
 Gemini models.list with pagination and generateContent filtering; HTTP details, latency and usage in AISettings. Browser key storage remains unencrypted; live API test requires user's key. CI pending.
+
+- 2026-12-28: Compact PWA header with centered pause and icon-only study controls; AI example audio moved to separate right-side icon. Updated smoke locator. CI pending.

@@ -346,7 +346,7 @@ test('photo generation sends compressed image to configured Gemini after explici
  test('paused training and interface preferences survive reload', async ({page})=>{
  await page.goto('/Deutsch-Trainer/');
  await page.getByRole('button',{name:'Начать тренировку ↗'}).click();
- await page.getByText('Интерфейс обучения',{exact:true}).click();
+ await page.getByLabel('Интерфейс обучения',{exact:true}).click();
  await page.getByLabel('Focus Mode').check();
  await expect(page.locator('main')).toHaveClass(/study-focus/);
  await page.getByRole('button',{name:'Пауза',exact:true}).click();
