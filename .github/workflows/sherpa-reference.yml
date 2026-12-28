@@ -9,6 +9,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      - uses: actions/cache@v4
+        with:
+          path: sherpa-report/*.tar.bz2
+          key: sherpa-wasm-v1.12.20-verified
       - name: Download pinned upstream WASM packages
         run: |
           set -euo pipefail
@@ -16,7 +20,7 @@ jobs:
           cd sherpa-report
           base=https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.12.20
           for name in sherpa-onnx-wasm-simd-1.12.20-vits-piper-de_DE-thorsten_emotional-medium sherpa-onnx-wasm-simd-v1.12.20-vad; do
-            curl --fail --location --retry 2 "$base/$name.tar.bz2" -o "$name.tar.bz2"
+            test -f "$name.tar.bz2" || curl --fail --location --retry 2 "$base/$name.tar.bz2" -o "$name.tar.bz2"
             sha256sum "$name.tar.bz2" | tee -a hashes.txt
             wc -c "$name.tar.bz2" | tee -a sizes.txt
             case "$name" in
@@ -57,6 +61,7 @@ jobs:
               await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('Worker init timeout')),90000);w.onmessage=({data})=>{clearTimeout(timer);data.error?reject(Error(data.error+' '+data.stack)):resolve(data)};w.onerror=e=>{clearTimeout(timer);reject(Error(e.message))}});
             });
             const initMs=Date.now()-start;
+            await page.context().setOffline(true);
             const result=await page.evaluate(async()=>{
               const text='Kannst du mir kurz helfen?';
               const a=await new Promise((resolve,reject)=>{const w=window.probeWorker;w.onmessage=({data})=>data.error?reject(Error(data.error)):resolve(data);w.postMessage(text)});
@@ -67,7 +72,7 @@ jobs:
             });
             const {wav,...metrics}=result;
             await writeFile('thorsten.wav',Buffer.from(wav));
-            await writeFile('tts-report.json',JSON.stringify({initMs,...metrics},null,2));
+            await writeFile('tts-report.json',JSON.stringify({initMs,offline:true,...metrics},null,2));
             console.log(JSON.stringify({initMs,...metrics}));
           } finally {await browser.close()}
           JS
