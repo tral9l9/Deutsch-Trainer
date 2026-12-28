@@ -13,3 +13,5 @@ date,stage,source,deck_size,unit_tests,browser_tests,notes
 2026-12-28,valency-guide-v1,bbb3127,108,,,"Documentation only. No rebuild or corpus processing."
 2026-12-28,verbs300,43e5004,108,46,,"197 new entries using existing lexical.csv. Local dictionary tests 2931 ms before indexing and 112 ms after. Browser verification via Pages CI."
 2026-12-28,audio-speech-handoff,1ea5f06,108,,,"Documentation only; consolidated research; dictionary expansion paused; no tests, model downloads, APK or corpus processing."
+
+2026-12-28,speech-lab-probe,af56c912,108,,,"Source changes only; build and device checks pending; no model downloads, APK or corpus processing."
