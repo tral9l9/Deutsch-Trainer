@@ -111,3 +111,8 @@ Asset run 52290717580 succeeded: TTS archive 83082987 bytes, unpacked 106616908;
 
 ### Speech Lab TTS checkpoint
 CI 52295474679 succeeded: packaged model /de_DE-thorsten_emotional-medium.onnx, /tokens.txt, /espeak-ng-data; Chromium worker init 1950 ms, synthesis 548.7 ms, 31488 samples at 22050 Hz, RTF 0.384236. In-app paths fixed adbd961. Optional same-origin download and Cache Storage added 8f383c5; asset packaging and offline CI pending; no deployment. VAD, ASR, pronunciation auto-download and device verification remain open.
+
+### 4.0 German ASR — verified Chromium reference
+- Run 52298404061 passed, Build 52298404031 passed. Sherpa WASM v1.12.20 with multilingual Whisper Tiny INT8, de/transcribe, one thread. Model metadata is_multilingual=1.
+- Synthetic eSpeak input `Kannst du mir kurz helfen?` returned `Kannst du mich kurz helfen.` Init 898.9 ms, decode 1315.2 ms, RTF 0.7772475. Test asserts kurz/helfen only; not exact transcription. No human/mobile or offline restart validation. Do not use ASR as pronunciation or grammar ground truth.
+- Initial run 52298097125 failed due to shell escaping; fixed in 22788e4. Archive hashes pinned and cache saved. VAD UI and packaging added; integrated browser tests pending. ASR app integration and preview pending. No corpus or Android changes.
