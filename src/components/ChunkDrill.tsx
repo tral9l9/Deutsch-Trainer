@@ -57,6 +57,9 @@ export function ChunkDrill({
     [aiBusy, AB] = useState(false),
     [aiText, AT] = useState(''),
     [lastWrong, LW] = useState('');
+  const [generated, setGenerated] = useState<Chunk[]>([]);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [sheet, setSheet] = useState(false);
   const [issue, setIssue] = useState<Issue>(),
     [pair, setPair] = useState<string>();
   const started = useRef(performance.now()),
@@ -134,8 +137,17 @@ export function ChunkDrill({
           if (active.current) AT(s);
         });
         if (active.current) {
-          onAdd(cards);
-          AT('Добавлено 6 карточек');
+          const seen = new Set([...deck, card].map(c => normalize(c.de.replace('|', ' '))));
+          const unique = cards.filter(c => {
+            const key = normalize(c.de.replace('|', ' '));
+            if (!key || seen.has(key)) return false;
+            seen.add(key);
+            return true;
+          });
+          setGenerated(unique);
+          setSelected(unique.map(c => c.id));
+          setSheet(unique.length > 0);
+          AT(unique.length ? '' : 'Новых выражений нет: все варианты уже есть в базе.');
         }
       } else {
         const text = await explain(card, lastWrong, (s) => {
@@ -299,8 +311,8 @@ export function ChunkDrill({
             </button>
           )}
         </div>
-        <button disabled={aiBusy} onClick={() => ai('generate')}>
-          Сгенерировать ещё 6 примеров (ИИ)
+        <button disabled={aiBusy} onClick={() => generated.length ? setSheet(true) : ai('generate')}>
+          {generated.length ? 'Показать полученные примеры' : 'Сгенерировать ещё 6 примеров (ИИ)'}
         </button>
         {errors > 0 && (
           <button disabled={aiBusy} onClick={() => ai('explain')}>
@@ -309,6 +321,32 @@ export function ChunkDrill({
         )}
         {shadow && <Shadowing text={full} speak={speak} />}
       </details>
+      {sheet && (
+        <dialog aria-label="Новые примеры ИИ" ref={el => { if(el && !el.open) el.showModal(); }}
+          onCancel={() => setSheet(false)} onClose={() => setSheet(false)}
+          style={{position:'fixed', inset:'auto 0 0', margin:'0 auto', width:'min(100%, 640px)', maxWidth:'100%', maxHeight:'85dvh', overflow:'auto', boxSizing:'border-box', borderRadius:'20px 20px 0 0', padding:'16px', background:'Canvas', color:'CanvasText'}}>
+          <h2>Новые примеры ИИ · {generated.length}</h2>
+          <label><input type="checkbox" checked={selected.length === generated.length} onChange={e => setSelected(e.target.checked ? generated.map(c=>c.id) : [])}/> Выбрать все</label>
+          {generated.map(c => <div key={c.id} style={{padding:'12px 0', borderBottom:'1px solid GrayText'}}>
+            <label style={{display:'flex', alignItems:'start', gap:10}}>
+              <input type="checkbox" checked={selected.includes(c.id)} onChange={e=>setSelected(v=>e.target.checked?[...v,c.id]:v.filter(id=>id!==c.id))}/>
+              <span><strong>{c.de.replace('|',' ')}</strong><br/>{c.ru.replace('|',' ')}</span>
+            </label>
+            <button onClick={()=>speak(c.de.replace('|',' '))}>Прослушать</button>
+          </div>)}
+          <div className="tool-row">
+            <button onClick={()=>setSheet(false)}>Отмена</button>
+            <button className="primary" disabled={!selected.length} onClick={()=>{
+              const chosen=generated.filter(c=>selected.includes(c.id));
+              onAdd(chosen);
+              setGenerated(v=>v.filter(c=>!selected.includes(c.id)));
+              setSelected([]);
+              setSheet(false);
+              AT('Добавлено карточек: '+chosen.length);
+            }}>Добавить выбранные ({selected.length})</button>
+          </div>
+        </dialog>
+      )}
       {rule && (
         <dialog
           className="dialog-rule"
