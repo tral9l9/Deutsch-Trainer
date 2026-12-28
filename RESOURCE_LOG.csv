@@ -11,3 +11,4 @@ date,stage,source,deck_size,unit_tests,browser_tests,notes
 2026-12-28,offline-patterns-v1,9ba592b,108,42,,"24 anchored patterns. Local test fixture corrected and retested. Vite precache 498.76 KiB. Browser suite via Pages. No APK or corpus processing."
 2026-12-28,verb-book-v1,e325b87,108,45,,"103 entries, 122 patterns. Local unit suite plus targeted rerun. Chromium via Publish PWA. No APK, no corpus processing."
 2026-12-28,valency-guide-v1,bbb3127,108,,,"Documentation only. No rebuild or corpus processing."
+2026-12-28,verbs300,43e5004,108,46,,"197 new entries using existing lexical.csv. Local dictionary tests 2931 ms before indexing and 112 ms after. Browser verification via Pages CI."

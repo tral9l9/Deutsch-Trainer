@@ -80,3 +80,7 @@
 
 ## 2026-12-28 · Dictionary maintenance
 - Read [VALENCY_GUIDE.md](VALENCY_GUIDE.md) before extending verb data. Baseline bbb3127 passed 46 unit tests and 14 browser tests. Documentation only.
+
+## 2026-12-28 · 300 verbs, 319 models
+- Added 197 independent bilingual entries in src/lib/verbs197.ts, integrated via valency.ts and VerbBook.tsx. Counts are aggregate VERB lemma counts from Deutsch-667.zip/lexical.csv (640 videos + 27 podcast episodes). Selection from first 220 remaining candidates with manual exclusions for tagging noise and scope. No rank or sense-level frequency implied. IDS spot checks for abhängen and sich verlassen auf. Further editorial review needed.
+- Dictionary only. Same 108 starter cards, no FSRS, Android or schema changes. Added unit and offline smoke coverage, indexed normalized fields once. Next: review sense coverage before 700. See VALENCY_GUIDE.md appendix.

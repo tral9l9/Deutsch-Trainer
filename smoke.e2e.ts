@@ -373,6 +373,8 @@ test('offline verb dictionary separates senses and reveals examples on demand',a
   await page.getByRole('button',{name:'База',exact:true}).click();
   await context.setOffline(true);
   await page.getByText('Словарь глаголов',{exact:false}).click();
+  await page.getByLabel('Поиск глагола').fill('ist umgegangen');
+  await expect(page.locator('.verb-list button')).toContainText('umgehen');
   await page.getByLabel('Поиск глагола').fill('geholfen');
   await page.locator('.verb-list button').filter({hasText:'helfen'}).click();
   await expect(page.locator('.verb-model')).toHaveText(['Dativ + (bei + Dativ)','gegen + Akkusativ']);

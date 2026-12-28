@@ -1,10 +1,11 @@
+import {additions} from './verbs197';
 import deck from '../deck.json';
 import {normalize} from './parser';
 
 export type Sense = {meaning:string; model:string; de:string; ru:string; note?:string};
-export type Entry = {lemma:string; present:string; past:string; perfect:string; senses:Sense[]; source?:string};
+export type Entry = {lemma:string; present:string; past:string; perfect:string; senses:Sense[]; source?:string; occurrences?:number};
 const links:Record<string,string>={
-  helfen:'400561', denken:'400445', antworten:'400306/1', freuen:'400611',
+  abhängen:'401438', verlassen:'401064/1', helfen:'400561', denken:'400445', antworten:'400306/1', freuen:'400611',
   vorstellen:'401123', ankommen:'400292', warten:'401186/2'
 };
 const names:Record<string,string>={A:'Akkusativ',D:'Dativ',Inf:'Infinitiv',Adj:'Adjektiv'};
@@ -148,11 +149,24 @@ dictionary.push(
   {lemma:'anrufen',present:'ruft an',past:'rief an',perfect:'hat angerufen',senses:[sense('звонить','A','Ich rufe dich gleich an.','Я сейчас тебе позвоню.','Кому звонят по-русски, того по-немецки ставят в Akkusativ.')]},
   {lemma:'zuhören',present:'hört zu',past:'hörte zu',perfect:'hat zugehört',senses:[sense('слушать внимательно','D','Hör mir bitte zu.','Пожалуйста, выслушай меня.','Сравни с Ich höre dich — я тебя слышу.')]}
 );
+for(const [lemma,present,past,perfect,meaning,model,de,ru,occurrences] of additions){
+  dictionary.push({lemma,present,past,perfect,occurrences,source:links[lemma],
+    senses:[sense(meaning,model,de,ru)]});
+}
 dictionary.sort((a,b)=>a.lemma.localeCompare(b.lemma,'de'));
+// The bundled dictionary is immutable. Normalize once per sense for mobile search.
+const searchIndex = dictionary.map(entry => ({
+  entry,
+  senses:entry.senses.map(s=>({
+    model:s.model,
+    fields:[entry.lemma,entry.present,entry.past,entry.perfect,s.meaning,s.model,s.de,s.ru].map(normalize)
+  }))
+}));
 export function lookup(query:string,filter:string){
   const q=normalize(query);
-  return dictionary.filter(({lemma,present,past,perfect,senses})=>
-    senses.some(s=>s.model.includes(filter) && [lemma,present,past,perfect,s.meaning,s.model,s.de,s.ru].some(v=>normalize(v).includes(q))));
+  return searchIndex.filter(row=>row.senses.some(s=>
+    s.model.includes(filter) && s.fields.some(value=>value.includes(q))
+  )).map(row=>row.entry);
 }
 export function entryFor(card:{id:string;de:string;ru:string}){
   const p=examples.get(card.id);

@@ -9,7 +9,7 @@ test('starter examples have a matching entry and edited cards cannot inherit it'
   }
 });
 test('all entries have distinct meanings, principal parts and bilingual examples',()=>{
-  expect(new Set(dictionary.map(v=>v.lemma)).size).toBe(103);
+  expect(new Set(dictionary.map(v=>v.lemma)).size).toBe(300);
   for(const v of dictionary){
     expect(v.perfect).toMatch(/^(hat|ist) /);
     expect(v.present && v.past).toBeTruthy();
@@ -29,4 +29,21 @@ test('search forms, meaning and case in the same sense',()=>{
   expect(results('представлять себе','Dativ')).toContain('vorstellen');
   expect(results('против чего-либо','Dativ')).not.toContain('helfen');
   expect(results('hat angerufen')).toContain('anrufen');
+});
+test('corpus expansion preserves the original inventory and searchable forms',()=>{
+  expect(dictionary).toHaveLength(300);
+  expect(dictionary.flatMap(v=>v.senses)).toHaveLength(319);
+  const added=dictionary.filter(v=>v.occurrences!==undefined);
+  expect(added).toHaveLength(197);
+  for(const entry of added){
+    expect(entry.occurrences).toBeGreaterThan(0);
+    expect(lookup(entry.lemma,'')).toContain(entry);
+    expect(lookup(entry.perfect,'')).toContain(entry);
+    const s=entry.senses[0];
+    expect(lookup(s.meaning,'')).toContain(entry);
+    expect(s.de).toMatch(/[.!?]$/);
+    expect(entry.perfect).not.toContain('gegewöhnt');
+  }
+  expect(lookup('hat gewöhnt','an + Akkusativ').map(e=>e.lemma)).toContain('gewöhnen');
+  expect(lookup('ist umgegangen','mit + Dativ').map(e=>e.lemma)).toContain('umgehen');
 });

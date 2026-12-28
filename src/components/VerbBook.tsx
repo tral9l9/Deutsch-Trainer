@@ -12,6 +12,7 @@ export function VerbArticle({entry,speak}:Voice & {entry:Entry}){
     </div>
     <dl>{[['Präsens',entry.present],['Präteritum',entry.past],['Perfekt',entry.perfect]].map(([label,form])=>
       <div key={label}><dt>{label}</dt><dd lang="de">{form}</dd></div>)}</dl>
+    {entry.occurrences != null && <small>В корпусе из 640 видео и 27 подкастов · {entry.occurrences} употреблений глагола по всем значениям. Подсчёт автоматический.</small>}
     <button aria-pressed={recall} onClick={()=>setRecall(!recall)}>{recall?'Показать все модели':'Вспомнить без подсказок'}</button>
     {entry.senses.map((s,i)=>{
       const answer=<>
