@@ -3,22 +3,22 @@ import {browserDraft} from './localAI';
 export type Provider='gemini'|'groq'|'openrouter'|'openai'|'qwen'|'deepseek';
 export type Key={id:string;label:string;provider:Provider;apiKey:string;model:string;enabled:boolean;status:'ok'|'rate_limited'|'error';cooldownUntil?:number};
 export const providers:Record<Provider,{url:string;models:string[]}>={
-gemini:{url:'https://generativelanguage.googleapis.com/v1beta/models/',models:['gemini-2.5-flash','gemini-2.5-flash-lite']},
+gemini:{url:'https://generativelanguage.googleapis.com/v1beta/models/',models:[]},
 groq:{url:'https://api.groq.com/openai/v1/chat/completions',models:['llama-3.3-70b-versatile','qwen/qwen3-32b']},
 openrouter:{url:'https://openrouter.ai/api/v1/chat/completions',models:['openrouter/free','google/gemma-3-27b-it:free','deepseek/deepseek-chat-v3-0324:free']},
 openai:{url:'https://api.openai.com/v1/chat/completions',models:['gpt-4o-mini','gpt-4.1-mini']},
 qwen:{url:'https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions',models:['qwen-plus']},
 deepseek:{url:'https://api.deepseek.com/chat/completions',models:['deepseek-chat']}};
 export async function geminiModels(key:string,fetcher=fetch):Promise<string[]> {
- const models:string[]=[];let page='';
+ const models:string[]=[];let page='';const seen=new Set<string>();
  do {
  const url=providers.gemini.url.replace(/\/$/,'')+(page?'?pageToken='+encodeURIComponent(page):'');
  const r=await fetcher(url,{headers:{'x-goog-api-key':key.trim()},signal:AbortSignal.timeout(45000)});
  if(!r.ok)throw Error(await apiError(r,key));
  const j=await r.json();for(const m of j.models||[])if(m.supportedGenerationMethods?.includes('generateContent'))models.push(m.name.replace(/^models\//,''));
- page=j.nextPageToken||'';
+ page=j.nextPageToken||'';if(page&&seen.has(page))throw Error('Gemini: повтор страницы каталога');seen.add(page);
  }while(page);
- return [...new Set(models)];
+ return [...new Set(models)].filter(m=>/^gemini-/.test(m)&&!/(tts|image|audio|live|embedding|robotics|computer-use)/i.test(m)).sort();
 }
 async function apiError(r:Response,key:string){
  let detail='';try{const j=await r.json();detail=String(j.error?.message||'')}catch{}
