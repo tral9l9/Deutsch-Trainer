@@ -16,3 +16,4 @@ date,stage,source,deck_size,unit_tests,browser_tests,notes
 2026-12-28,speech-lab-mobile-preview,e1aafb1,108,47,8,"CI 52303192358. Four engines online and after offline page reload in Chromium, synthetic speech. Device tests pending."
 2026-12-28,speech-lab-pages,d87bd2a,108,,2,"Run 52303626965 succeeded. Live Chromium VAD online and offline; static JS and four manifests checked."
 2026-12-28,speech-monitor,ec183b0,108,47,8,"CI 52304838442 passed; export and worker count checked; physical phone pending."
+2026-12-28,speech-bounded-reuse,dd43635,108,47,10,"CI 52308615483 synthetic Chromium; 4 online + 4 offline reload + 2 warm repeats. Device speed and memory pending."
