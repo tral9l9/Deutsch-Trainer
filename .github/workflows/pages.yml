@@ -13,16 +13,34 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
       - run: npm ci
       - run: npm test
       - run: npm run build
-      - run: npx playwright install --with-deps chromium
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-ubuntu24-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
+      - name: Install Chromium
+        timeout-minutes: 5
+        run: npx playwright install chromium
+      - name: Check Chromium runtime
+        id: chromium
+        run: |
+          if node --input-type=module -e "import { chromium } from '@playwright/test'; const b = await chromium.launch(); await b.close();"; then
+            echo "ready=yes" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Install missing system dependencies
+        if: steps.chromium.outputs.ready != 'yes'
+        timeout-minutes: 5
+        run: npx playwright install-deps chromium
       - run: npx playwright test
       # Only publish the specific tested preview. Keep the trainer deployable after expiry.
       - name: Check preview availability
@@ -61,7 +79,7 @@ jobs:
           path: dist
   deploy:
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
