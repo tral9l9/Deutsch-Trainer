@@ -135,6 +135,7 @@ export function App() {
   function practiceResult(details: AttemptDetails) {
     const p = session[index];
     if (!p || !practice) return;
+    M((v) => (v.startsWith('Озвучка недоступна') ? '' : v));
     const ok = details.errors === 0,
       correct = practiceCorrect + Number(ok);
     S((v) => ({
@@ -244,7 +245,9 @@ export function App() {
       {message && (
         <aside role="status">
           {message}
-          <button onClick={() => M('')}>Закрыть</button>
+          <button aria-label="Закрыть уведомление" onClick={() => M('')}>
+            ×
+          </button>
         </aside>
       )}
       {!ready ? (
@@ -282,6 +285,7 @@ export function App() {
             </div>
             <Practice
               key={session[index].id}
+              previous={index ? s.events.at(-1)?.activity : undefined}
               phrase={session[index]}
               history={history.get(session[index].id) || []}
               kind={practice}

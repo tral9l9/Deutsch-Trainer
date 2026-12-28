@@ -84,3 +84,12 @@ test('forecast is read only and only applies after a review', () => {
   expect(priority([{ ...e, practice: true, at: +now }], card, now).rank).toBe(0);
   expect(JSON.stringify(card)).toBe(saved);
 });
+
+test('mixed practice varies adjacent tasks when there is no priority error', () => {
+  let last: ReturnType<typeof chooseTask> | undefined;
+  for (const [index, p] of pool.slice(0, 10).entries()) {
+    const next = chooseTask(p, [], pool, index, last);
+    expect(next).not.toBe(last);
+    last = next;
+  }
+});

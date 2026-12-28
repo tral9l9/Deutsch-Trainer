@@ -22,6 +22,7 @@ interface Props {
   pool: Phrase[];
   history: StudyEvent[];
   kind: Activity;
+  previous?: StudyEvent['activity'];
   index: number;
   last: boolean;
   speak: (s: string) => void;
@@ -105,8 +106,8 @@ function Microphone({ onText }: { onText: (s: string) => void }) {
     </>
   );
 }
-export function Practice({ phrase: p, pool, history, kind, index, last, speak, onFinish }: Props) {
-  const [task] = useState(() => (kind === 'mixed' ? chooseTask(p, history, pool, index) : kind));
+export function Practice({ phrase: p, pool, history, kind, previous, index, last, speak, onFinish }: Props) {
+  const [task] = useState(() => (kind === 'mixed' ? chooseTask(p, history, pool, index, previous) : kind));
   const de = plain(p.de),
     ru = plain(p.ru),
     stats = profile(history);

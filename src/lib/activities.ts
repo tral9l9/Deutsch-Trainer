@@ -233,7 +233,13 @@ export function practiceList(
     .slice(0, 10)
     .map((x) => x.p);
 }
-export function chooseTask(p: Item, history: StudyEvent[], pool: Item[], index: number): Task {
+export function chooseTask(
+  p: Item,
+  history: StudyEvent[],
+  pool: Item[],
+  index: number,
+  previous?: Task,
+): Task {
   const stats = profile(history),
     last = history.at(-1);
   const focus = last?.issue;
@@ -266,7 +272,7 @@ export function chooseTask(p: Item, history: StudyEvent[], pool: Item[], index: 
   const first = (index + history.length) % cycle.length;
   return (
     [...cycle.slice(first), ...cycle.slice(0, first)].find(
-      (k) => k !== last?.activity && eligible(p, k, pool),
+      (k) => k !== previous && k !== last?.activity && eligible(p, k, pool),
     ) || 'repair'
   );
 }
