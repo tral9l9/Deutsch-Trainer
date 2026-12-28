@@ -280,7 +280,9 @@ test('card studio edits built-in cards, saves AI drafts and keeps favorites afte
  await page.getByLabel('Колода / тема').fill('Работа');
  await page.getByLabel('Грамматика и объяснение').fill('Проверка редактора');
  await page.getByRole('button',{name:'Сохранить карточку'}).click();
+ await expect(page.getByRole('heading',{name:/Библиотека/})).toBeVisible();
  await expect(page.getByText('Проверка редактора')).toBeVisible();
+ await expect(page.getByRole('button',{name:'Убрать из избранного'})).toBeVisible();
  await page.reload();await library();
  await page.getByRole('button',{name:'★ Избранное'}).click();
  await expect(page.getByText('Проверка редактора')).toBeVisible();

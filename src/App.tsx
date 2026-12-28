@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { isAndroid,nano } from './lib/native';
 import { isGerman } from './lib/cardStudio';
 import { FullscreenButton } from './components/FullscreenButton';
@@ -54,6 +54,12 @@ export function App() {
     [session, Q] = useState<Phrase[]>([]),
     [index, I] = useState(0),
     [message, M] = useState('');
+  const writes=useRef<Promise<unknown>>(Promise.resolve());
+  const persisted=useRef<Store|null>(null);
+  function persist(value:Store){
+    const task=writes.current.catch(()=>{}).then(()=>db.table('state').put({id:'main',value}));
+    writes.current=task;return task;
+  }
   const [shared, setShared] = useState<{text?:string;image?:string;nonce:number}>();
   useEffect(()=>{if(!isAndroid())return;let alive=true;const take=()=>nano.consumeShared().then(v=>{if(alive&&(v.text||v.image)){setShared({...v,nonce:Date.now()});T('База')}}).catch(e=>{if(alive)M(String(e))});const listener=nano.addListener('shared',take).catch(()=>undefined);take();window.addEventListener('focus',take);document.addEventListener('visibilitychange',take);return()=>{alive=false;void listener.then(x=>x?.remove());window.removeEventListener('focus',take);document.removeEventListener('visibilitychange',take)}},[]);
   const [practice, setPractice] = useState<Activity | 'correction' | null>(null);
@@ -87,10 +93,8 @@ export function App() {
     };
   }, []);
   useEffect(() => {
-    if (ready)
-      db.table('state')
-        .put({ id: 'main', value: s })
-        .catch(() => M('Не удалось сохранить прогресс'));
+    if (ready && persisted.current!==s)
+      persist(s).catch(() => M('Не удалось сохранить прогресс'));
   }, [s, ready]);
   useEffect(() => {
     document.documentElement.dataset.light = String(s.light);
@@ -317,7 +321,7 @@ export function App() {
           />
         )
       ) : tab === 'База' ? (
-        <LibraryTab key={shared?.nonce||'library'} shared={shared} onSharedConsumed={()=>setShared(undefined)} phrases={s.phrases} speak={speak} onSave={async p=>{const next={...s,phrases:s.phrases.some(x=>x.id===p.id)?s.phrases.map(x=>x.id===p.id?p:x):[...s.phrases,p]};await db.table('state').put({id:'main',value:next});S(next)}} onStudy={list=>begin(queue(list,s.cards,Math.max(0,s.limits[0]-newUsed),Math.max(0,s.limits[1]-oldUsed)))} />
+        <LibraryTab key={shared?.nonce||'library'} shared={shared} onSharedConsumed={()=>setShared(undefined)} phrases={s.phrases} speak={speak} onSave={async p=>{const next={...s,phrases:s.phrases.some(x=>x.id===p.id)?s.phrases.map(x=>x.id===p.id?p:x):[...s.phrases,p]};await persist(next);persisted.current=next;S(next)}} onStudy={list=>begin(queue(list,s.cards,Math.max(0,s.limits[0]-newUsed),Math.max(0,s.limits[1]-oldUsed)))} />
       ) : tab === 'Прогресс' ? (
         <ProgressTab
           cards={s.cards}
