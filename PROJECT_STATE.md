@@ -96,3 +96,6 @@
 
 ## 2026-12-28 — Speech Lab 4.0 (in progress)
 Experimental branch feature/speech-lab: added isolated browser capability probe, local 30-second recording/playback and JSON diagnostic export; navigation integration. Code commit af56c912. No model integration, build verification or device measurements yet. Next: verify build, pin Sherpa and Pronunciada artifacts and run actual inference. No corpus, dictionary, FSRS or Android changes.
+
+### Speech Lab checkpoint — reference CI
+Draft PR #1. Build at 0c97de7: 47/47 unit tests, precache 549.03 KiB. Build at 68c8a9c passed with experimental file-based Pronunciada worker; no browser inference verified. Reference run 52287748084 installed Python/npm 1.6.0 and eSpeak successfully, failed before inference because scipy missing. Fixed in ec563f7, rerun pending. Sherpa integration, real browser/device tests, Python parity and verified model manifest remain open. No Android, dictionary, corpus or FSRS changes.
