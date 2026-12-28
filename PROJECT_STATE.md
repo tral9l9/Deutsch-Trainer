@@ -99,3 +99,6 @@ Experimental branch feature/speech-lab: added isolated browser capability probe,
 
 ### Speech Lab checkpoint — reference CI
 Draft PR #1. Build at 0c97de7: 47/47 unit tests, precache 549.03 KiB. Build at 68c8a9c passed with experimental file-based Pronunciada worker; no browser inference verified. Reference run 52287748084 installed Python/npm 1.6.0 and eSpeak successfully, failed before inference because scipy missing. Fixed in ec563f7, rerun pending. Sherpa integration, real browser/device tests, Python parity and verified model manifest remain open. No Android, dictionary, corpus or FSRS changes.
+
+### Speech Lab — first real WASM inference
+Reference run 52288416641 succeeded at ec563f7. German synthetic eSpeak fixture, Pronunciada 1.6.0: init 1038.199874 ms, inference 326.177967 ms, RTF 0.1927623, process RSS 502865920 bytes (not peak or phone RAM). Five words, completeness 1, prob 0.9180683, scores.total 0.6373657, helfen stress_prob 0.9966985. Build 52288416607 passed. No human accuracy claim. Next: Python parity, browser lifecycle tests, Sherpa and phone measurements. Artifact hashes generated but not yet independently verified.
