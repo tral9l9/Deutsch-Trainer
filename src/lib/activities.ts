@@ -1,3 +1,4 @@
+import {frame} from './patterns';
 import {rankSkillTasks} from './skills';
 import { recall, type Card } from './fsrs';
 import type { StudyEvent } from '../App';
@@ -7,6 +8,7 @@ import { groupFor, shuffle } from './language';
 import deck from '../deck.json';
 
 export const activities = {
+  transform: 'Преобразование фраз',
   mixed: 'Микс',
   speed: 'На скорость',
   listen: 'На слух',
@@ -182,6 +184,7 @@ export function gaps(p: Item, kind: Task) {
   });
 }
 export function eligible(p: Item, kind: Activity, pool: Item[]) {
+  if (kind === 'transform') return !!frame(p);
   if (kind === 'context' || kind === 'dialogue') return !!scene(p, 0);
   if (['grammar', 'verb', 'article', 'government'].includes(kind)) return gaps(p, kind as Task).length > 0;
   if (kind === 'reverse' || kind === 'listen')
@@ -244,6 +247,7 @@ export function chooseTask(
   const stats = profile(history),
     last = history.at(-1);
   const focus = last?.issue;
+  if (focus === 'pronoun' && frame(p) && last?.activity !== 'transform') return 'transform';
   if (stats.risk >= 2 && last?.activity !== 'repair') {
     if ((focus === 'article' || focus === 'verb') && eligible(p, focus, pool)) return focus;
     if (focus === 'preposition' && eligible(p, 'government', pool)) return 'government';

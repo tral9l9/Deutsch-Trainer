@@ -1,3 +1,4 @@
+import { alternative } from '../lib/patterns';
 import { diagnose, feedbackFor } from '../lib/diagnostics';
 import { generateCross, explain } from '../lib/aiGeneration';
 import React, { useState, useRef, useEffect } from 'react';
@@ -100,11 +101,11 @@ export function ChunkDrill({
     F(feedbackFor(differences, support(errors + 1, requested)) || 'Не совсем. Попробуй ещё раз.');
   }
   function verify() {
-    if (normalize(answer) !== normalize(b.target.join(' '))) {
+    if (normalize(answer) !== normalize(b.target.join(' ')) && !(manual && actual === 'full_build' && alternative(card,answer))) {
       miss(answer);
       return;
     }
-    F('');
+    F(manual && actual === 'full_build' && alternative(card,answer) ? 'Твой вариант принят. Показан образец.' : '');
     closeAttempt();
   }
   function reveal() {

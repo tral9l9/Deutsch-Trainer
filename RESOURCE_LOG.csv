@@ -8,3 +8,4 @@ date,stage,source,deck_size,unit_tests,browser_tests,notes
 2026-12-28,library-v1,239ca8a,108,,,"Previous Build and Pages passed; library changes pending CI; no APK or corpus processing"
 2026-12-28,adaptive-skills-v1,c91e782,108,,,"Previous Build and Pages passed; skill observations and ranking pending CI; no APK or corpus processing"
 2026-12-28,written-diagnostics-v1,a6291bc,108,36,,"TypeScript and Vite passed locally. Chromium missing locally. Browser suite via Pages CI. No APK or corpus processing."
+2026-12-28,offline-patterns-v1,9ba592b,108,42,,"24 anchored patterns. Local test fixture corrected and retested. Vite precache 498.76 KiB. Browser suite via Pages. No APK or corpus processing."

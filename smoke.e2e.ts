@@ -350,3 +350,19 @@ test('photo generation sends compressed image to configured Gemini after explici
  await expect(page.locator('main')).toHaveClass(/study-focus/);
  await expect(page.getByRole('button',{name:'Проверить',exact:true})).toBeVisible();
  });
+
+test('transformations train case and speed accepts a reviewed alternative', async ({page})=>{
+  await page.goto('/Deutsch-Trainer/');
+  await page.locator('#activity').selectOption('transform');
+  await page.locator('.start').click();
+  await expect(page.locator('.practice h1')).toContainText('Ich gebe dir den Schlüssel');
+  await page.locator('.practice textarea').fill('Ich gebe ihm den Schlüssel');
+  await page.locator('.practice button.primary').click();
+  await expect(page.locator('.result-note')).toContainText('Верно');
+  await page.goto('/Deutsch-Trainer/');
+  await page.locator('#activity').selectOption('speed');
+  await page.locator('.start').click();
+  await page.locator('.practice textarea').fill('Gleich bin ich da.');
+  await page.locator('.practice button.primary').click();
+  await expect(page.locator('.practice')).toContainText('Твой вариант принят');
+});

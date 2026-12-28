@@ -1,3 +1,4 @@
+import { automaticity } from '../lib/patterns';
 import {skillLabels,skillProfile,type Skill} from '../lib/skills';
 import React from 'react';
 import type { StudyEvent } from '../App';
@@ -27,6 +28,7 @@ export function ProgressTab({
   const weak = weakItems(phrases, events, cards);
   const issues = new Map<string, number>(),
     pairs = new Map<string, number>();
+  const timing = automaticity(events);
   const speeds = events.filter((e) => e.targetMs && e.durationMs != null);
   for (const e of events) {
     if (e.issue) issues.set(labels[e.issue], 1 + (issues.get(labels[e.issue]) || 0));
@@ -57,7 +59,12 @@ export function ProgressTab({
           </p>
         )}
       </section>
-      <section><h2>Навыки по типам заданий</h2>{Object.entries(skillProfile(events)).map(([k,v])=><div key={k} className="construction-stat"><strong>{skillLabels[k as Skill]}</strong><p>{v.attempts? v.correct+' / '+v.attempts+' без ошибок':'Нет наблюдений'}</p>{v.knownHints>0&&<small>Без ошибок и подсказок: {v.independent} / {v.knownHints}</small>}{v.attempts>0&&v.attempts<5&&<small> · мало данных</small>}</div>)}<small>Результаты конкретных заданий, не оценка CEFR. Устная речь не оценивается: ввод с клавиатуры и распознавание пока не различаются.</small></section>
+      <section>
+        <h2>Автоматизм письма</h2>
+        <p>{timing.independent} из {timing.total} · верно с первой попытки без подсказок в отведённое время</p>
+        <small>Последние 20 заданий «На скорость». Скорость речи не измеряется.</small>
+      </section>
+      <section><h2>Навыки по типам заданий</h2>{Object.entries(skillProfile(events)).map(([k,v])=><div key={k} className="construction-stat"><strong>{skillLabels[k as Skill]}</strong><p>{v.attempts? v.correct+' / '+v.attempts+' без ошибок':'Нет наблюдений'}</p>{v.knownHints>0&&<small>Без ошибок и подсказок: {v.independent} / {v.knownHints}</small>}{v.attempts>0&&v.attempts<5&&<small> · мало данных</small>}</div>)}<small>Результаты конкретных заданий, не оценка CEFR. Для устных ответов проверяется распознанный текст. Произношение не оценивается.</small></section>
       <section>
         <h2>Что закрепить</h2>
         {weak.length ? (

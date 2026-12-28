@@ -1,3 +1,4 @@
+import { slotCue } from './patterns';
 import { groupFor, identify, labels, type Issue } from './language';
 import { normalize } from './parser';
 
@@ -27,7 +28,9 @@ export function diagnose(expected: string, answer: string, prefix = ''): Differe
   if (Math.max(n,m) > 160) return [{ kind:'long', index:0, issue:'form' }];
   const first = a.findIndex((w,i) => w !== b[i]);
   if (n === m && [...a].sort().join(' ') === [...b].sort().join(' '))
-    return [{ kind:'order', index:first, issue:'order' }];
+    return [{ kind:'order', index:first, issue:'order',
+      cue: ['weil','ob','dass','obwohl','wenn'].some(w=>a.includes(w))
+        ? 'Проверь позицию глагола в придаточном' : 'Сверь порядок с образцом' }];
 
   // Minimum edits on suffixes, including adjacent transposition.
   const d = Array.from({length:n+1}, () => new Uint16Array(m+1));
@@ -48,7 +51,7 @@ export function diagnose(expected: string, answer: string, prefix = ''): Differe
       i+=2; j+=2; continue;
     }
     const type=groupFor(a[i] || '')?.type;
-    const cue=type==='article'||type==='pronoun' ? caseCue(i ? a[i-1] : tokens(prefix).at(-1) || '',a[i]) : undefined;
+    const cue=type==='article'||type==='pronoun' ? caseCue(i ? a[i-1] : tokens(prefix).at(-1) || '',a[i]) ?? slotCue(expected,i) : undefined;
     if (i<n && j<m && cost===d[i+1][j+1]) {
       out.push({kind:'replace',index:i,...identify(a[i],b[j]),cue});
       i++; j++;

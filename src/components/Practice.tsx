@@ -1,3 +1,4 @@
+import { alternative, transform, frame } from '../lib/patterns';
 import { diagnose, feedbackFor } from '../lib/diagnostics';
 import React, { useEffect, useRef, useState } from 'react';
 import {
@@ -109,7 +110,8 @@ function Microphone({ onText }: { onText: (s: string) => void }) {
 }
 export function Practice({ phrase: p, pool, history, kind, previous, index, last, speak, onFinish }: Props) {
   const [task] = useState(() => (kind === 'mixed' ? chooseTask(p, history, pool, index, previous) : kind));
-  const de = plain(p.de),
+  const exercise = task === 'transform' ? transform(p,history) : undefined;
+  const de = exercise?.target ?? plain(p.de),
     ru = plain(p.ru),
     stats = profile(history);
   const [assembly] = useState(() => {
@@ -138,6 +140,7 @@ export function Practice({ phrase: p, pool, history, kind, previous, index, last
     return shuffle([...new Set([word, ...(confused ? [confused] : []), ...related])].slice(0, 4));
   });
   const expected = gap ? gap.word : translation ? ru : de;
+  const [recognized,setRecognized]=useState(false);
   const [typed, setTyped] = useState(''),
     [errors, setErrors] = useState(0),
     [hints, setHints] = useState(0),
@@ -164,11 +167,12 @@ export function Practice({ phrase: p, pool, history, kind, previous, index, last
   function finish() {
     if (sent.current) return;
     sent.current = true;
-    onFinish({ activity: task, practice: true, errors, hints, issue, pair, durationMs: elapsed, targetMs });
+    onFinish({ activity: task, ...(recognized ? {recognized:true} : {}), practice: true, errors, hints, issue, pair, durationMs: elapsed, targetMs });
   }
   function check(answer: string, reveal = false) {
     if (done) return;
-    const correct = !reveal && normalize(answer) === normalize(expected);
+    const accepted = ['speed','speak','context','dialogue'].includes(task) && alternative(p,answer);
+    const correct = !reveal && (normalize(answer) === normalize(expected) || accepted);
     if (!correct) {
       const differences = !translation && !gap && !assembly && !reveal ? diagnose(expected, answer) : [];
       const detected = differences[0] ?? identify(expected, answer);
@@ -208,12 +212,14 @@ export function Practice({ phrase: p, pool, history, kind, previous, index, last
           <h1 lang="de" className="prompt">
             {de}
           </h1>
-          <p>{ru}</p>
+          <p>{exercise?.rule ?? ru}</p>
+          {!exercise && alternative(p,typed) && <p>Твой вариант принят. Выше показан образец.</p>}
+          {(frame(p) || governmentRule(p)) && <a href="https://grammis.ids-mannheim.de/verbvalenz" target="_blank" rel="noreferrer">Проверить управление в E-VALBU ↗</a>}
           <div className="result-note" role="status">
             {issue ? labels[issue] : 'Верно'} · {(elapsed / 1000).toFixed(1)} с
             {pair ? ' · ' + pair.split('→').reverse().join(' вместо ') : ''}
           </div>
-          {(governmentRule(p) || p.rule) && <p>{governmentRule(p)?.[1] || shortRules[p.rule] || p.rule}</p>}
+          {!exercise && (governmentRule(p) || p.rule) && <p>{governmentRule(p)?.[1] || shortRules[p.rule] || p.rule}</p>}
           <button className="primary" onClick={finish}>
             {last ? 'Завершить практику' : 'Дальше →'}
           </button>
@@ -238,6 +244,12 @@ export function Practice({ phrase: p, pool, history, kind, previous, index, last
                 {played ? 'Послушать ещё раз' : 'Слушать фразу'}
               </button>
               <small>Если нет звука, открой текст подсказкой.</small>
+            </>
+          ) : exercise ? (
+            <>
+              <small>Ступень {exercise.index+1}</small>
+              <h1 className="prompt" lang="de">{exercise.base}</h1>
+              <p>{exercise.prompt}</p>
             </>
           ) : task === 'reverse' ? (
             <>
@@ -273,6 +285,7 @@ export function Practice({ phrase: p, pool, history, kind, previous, index, last
             <Microphone
               onText={(v) => {
                 setTyped(v);
+                setRecognized(true);
                 setWrong('');
               }}
             />
@@ -327,6 +340,7 @@ export function Practice({ phrase: p, pool, history, kind, previous, index, last
                 value={typed}
                 onChange={(e) => {
                   setTyped(e.target.value);
+                  setRecognized(false);
                   setWrong('');
                 }}
                 spellCheck={false}
@@ -346,7 +360,7 @@ export function Practice({ phrase: p, pool, history, kind, previous, index, last
           )}
           {hintLevel > 0 && (
             <p className="drill-hint">
-              {assembly
+              {exercise ? exercise.rule : assembly
                 ? 'Следующее слово: ' + assembly.target[selected.length]
                 : audio
                   ? de

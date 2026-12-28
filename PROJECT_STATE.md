@@ -64,3 +64,10 @@
 - src/lib/diagnostics.ts compares complete typed attempts in ChunkDrill and Practice against a single reference. Up to three differences displayed, case cues after support activates. Partial tile selections retain incremental checking. Editing clears stale feedback. New failed retries replace stale pairs.
 - History keeps one primary issue and only a validated pair, no new raw answer fields. Storage, FSRS, AI keys, backups and Android unchanged.
 - Local TypeScript, unit tests and production build passed. Local Chromium binary missing. See Publish PWA for Playwright including updated mobile smoke test. Next: accepted alternatives and validation on more real learner errors. No general syntactic parser or CEFR inference.
+
+## 2026-12-28 · Stage 3 — constrained offline practice
+- Baseline 9ba592b passed Build and Pages (52251083176, 52251083153). Shared plan page did not render text. Used the ten items in the conversation and ROADMAP section 3.
+- Original German teaching frames in src/lib/patterns.ts for 24 anchored cards. Transformations cover pronoun case, person, number, questions, perfect, modality, fronting, negation where supported and subordinate clauses. Independent successes advance the pattern. Mixed practice targets pronoun errors. No FSRS migration.
+- Accepted alternatives restricted to curated source pairs and open production. Dictation, tiles and fixed slots stay exact. Timed writing and explicit unedited ASR separated. Only an optional boolean added to allowed event fields. No audio/transcript/key export.
+- IDS Mannheim, grammis, https://grammis.ids-mannheim.de/verbvalenz and linked Impressum (Urheberrechtshinweis). External reference link only. No rights to redistribute the complete dictionary verified. Seek written permission and machine-readable data before importing. No corpus reprocessing.
+- Local type check and production build successful. Unit coverage includes every generated cycle and privacy. See Publish PWA for Chromium. Remaining: full lexical coverage, open-ended syntax/semantics, pronunciation and spontaneous speech assessment, expert validation with real learner data. Stage not signed off.

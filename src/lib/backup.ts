@@ -65,6 +65,7 @@ export function validateBackup(v: any) {
     return {
       ...(e.practice === true ? { practice: true } : {}),
       ...(isActivity(e.activity) && e.activity !== 'mixed' ? { activity: e.activity } : {}),
+      ...(e.activity === 'speak' && e.recognized === true ? { recognized: true } : {}),
       ...(Number.isSafeInteger(e.durationMs) && e.durationMs >= 0 ? { durationMs: e.durationMs } : {}),
       ...(Number.isSafeInteger(e.targetMs) && e.targetMs > 0 ? { targetMs: e.targetMs } : {}),
       ...(typeof e.issue === 'string' && Object.hasOwn(labels, e.issue) ? { issue: e.issue } : {}),

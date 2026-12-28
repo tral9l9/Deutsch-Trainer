@@ -38,6 +38,7 @@ export type AttemptDetails = LearningDetails & { errors: number; hints: number; 
 
 export type LearningDetails = {
   activity?: Task;
+  recognized?: boolean;
   durationMs?: number;
   issue?: Issue;
   pair?: string;
