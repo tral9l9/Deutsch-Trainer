@@ -1,0 +1,2 @@
+import {test,expect} from '@playwright/test';
+test('published build opens and starts a drill',async({page})=>{const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('/Deutsch-Trainer/');await expect(page.getByRole('button',{name:'Начать тренировку ↗'})).toBeVisible();await page.getByRole('button',{name:'Начать тренировку ↗'}).click();await expect(page.getByRole('button',{name:'Проверить',exact:true})).toBeVisible();expect(errors).toEqual([])});

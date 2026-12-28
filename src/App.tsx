@@ -18,12 +18,13 @@ type Store={phrases:Phrase[];cards:Record<string,Card>;events:StudyEvent[];limit
 const db=new Dexie('fluency-v1');
 db.version(1).stores({state:'id'});
 const defaults:Store={phrases:deck.map(c=>({...c,verb:'verb'in c?String(c.verb):c.tag,forms:'forms'in c?String(c.forms):''})),cards:{},events:[],limits:[10,100],light:false};
+function readSpeed(){try{return localStorage.getItem('fluency-speed')||'.9'}catch{return '.9'}}
 export function App(){
  const [s,S]=useState<Store>(defaults),[ready,R]=useState(false),[tab,T]=useState<Tab>('Сегодня'),[session,Q]=useState<Phrase[]>([]),[index,I]=useState(0),[message,M]=useState('');
- const [speed,Speed]=useState(()=>Math.max(.7,Math.min(1.2,Number(localStorage.getItem('fluency-speed')||.9)||.9)));
+ const [speed,Speed]=useState(()=>Math.max(.7,Math.min(1.2,Number(readSpeed())||.9)));
  useEffect(()=>{let alive=true;db.table('state').get('main').then(v=>{if(!alive)return;if(v)S({...v.value,phrases:[...defaults.phrases,...v.value.phrases.filter((p:Phrase)=>!defaults.phrases.some(x=>x.id===p.id))]});R(true)}).catch(()=>{if(alive)M('Не удалось открыть локальную базу. Данные не перезаписаны.')});return()=>{alive=false}},[]);
  useEffect(()=>{if(ready)db.table('state').put({id:'main',value:s}).catch(()=>M('Не удалось сохранить прогресс'))},[s,ready]);
- useEffect(()=>{document.documentElement.dataset.light=String(s.light)},[s.light]);
+ useEffect(()=>{document.documentElement.dataset.light=String(s.light);document.body.style.background='';document.body.style.color=''},[s.light]);
  const {newUsed,oldUsed}=useMemo(()=>{const seen=new Set<string>();let n=0,o=0;const day=new Date().toDateString();for(const e of s.events){const first=!seen.has(e.id);seen.add(e.id);if(new Date(e.at).toDateString()===day){if(first)n++;else o++}}return{newUsed:n,oldUsed:o}},[s.events]);
  const due=queue(s.phrases,s.cards,Math.max(0,s.limits[0]-newUsed),Math.max(0,s.limits[1]-oldUsed));
  function begin(list:Phrase[]){if(!list.length){M('Очередь пуста');return}Q(list);I(0);T('Тренировка');M('')}
