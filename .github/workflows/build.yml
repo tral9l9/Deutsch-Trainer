@@ -24,6 +24,7 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-ubuntu24-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: playwright-ubuntu24-${{ runner.arch }}-
       - name: Check existing Chromium
         id: chromium
         run: |

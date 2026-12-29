@@ -1,3 +1,5 @@
+import {mediaForCards} from './lib/importMedia';
+import {LocalMedia} from './components/LocalMedia';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { StudyControls, readPrefs, readSession, type StudyPrefs } from './components/StudyControls';
 import { isAndroid,nano } from './lib/native';
@@ -14,6 +16,8 @@ import type {StudyModule} from './lib/structuredImport';
 import {applyImport,makeImportPlan,undoImport,type ImportBatch,type ImportChange} from './lib/universalImport';
 import type {ImportRequest} from './components/ImportWizard';
 import {activeResume,currentProfile,profileCards,projectProfile,saveProfileDefinition,saveTemplate,updateProfilePrefs,withResume,type ProfileData,type ProfileDraft} from './lib/cardProfiles';
+import {answer,emptyLeitner,ensureDaily,scopeKey,startSession,studyDay,type LearningMethod,type LeitnerState,type LeitnerConfig,type SessionMode} from './lib/leitner';
+import {LeitnerHome,LeitnerTraining,LeitnerSettings} from './components/Leitner';
 import { validateBackup, serializeBackup } from './lib/backup';
 import { AISettings } from './components/AISettings';
 import { VoiceTrainer } from './components/VoiceTrainer';
@@ -28,6 +32,8 @@ const ProfileManager=React.lazy(()=>import('./components/ProfileManager').then(m
 const ImportWizard=React.lazy(()=>import('./components/ImportWizard').then(m=>({default:m.ImportWizard})));
 export type StudyEvent = { id: string; at: number; ok: boolean; rating: number } & Partial<AttemptDetails>;
 type Store = ProfileData & {
+  learningMethod?:LearningMethod;
+  leitner?:LeitnerState;
   modules?: StudyModule[];
   baseKey?:string;
   imports?:ImportBatch[];
@@ -76,8 +82,8 @@ export function App() {
   const [prefs,setPrefs]=useState<StudyPrefs>(readPrefs);
   const writes=useRef<Promise<unknown>>(Promise.resolve());
   const persisted=useRef<Store|null>(null);
-  function persist(value:Store){
-    const task=writes.current.catch(()=>{}).then(()=>db.table('state').put({id:stateKey,value}));
+  function persist(value:Store,restore=false){
+    const task=writes.current.catch(()=>{}).then(()=>db.transaction('rw',db.table('state'),async()=>{const table=db.table('state');const stored=(await table.get(stateKey))?.value as Store|undefined;await table.put({id:stateKey,value:!restore&&stored?.leitner?{...value,leitner:stored.leitner}:value});}));
     writes.current=task;return task;
   }
   const [shared, setShared] = useState<{text?:string;image?:string;nonce:number}>();
@@ -90,9 +96,12 @@ export function App() {
   const [importOpen,setImportOpen]=useState(false);
   const [profileOpen,setProfileOpen]=useState(false);
   const profile=currentProfile(s);
-  const classicOnly=!!profile&&!profile.languageExercises;
+  const method=s.learningMethod||'hybrid';
+  const generic=!!profile&&!profile.languageExercises;
+  const classicOnly=generic||method==='classic';
   const projection=useMemo(()=>profile?projectProfile(s,profile):undefined,[profile,s.phrases,s.imports,s.modules]);
   const visible=projection?.cards||s.phrases;
+  const media=useMemo(()=>mediaForCards(s.imports||[],profile),[s.imports,profile]);
   const viewIds=useMemo(()=>new Set(visible.map(p=>p.id)),[visible]);
   const viewEvents=useMemo(()=>s.events.filter(e=>viewIds.has(e.id)),[s.events,viewIds]);
   const viewCards=useMemo(()=>Object.fromEntries(Object.entries(s.cards).filter(([id])=>viewIds.has(id))),[s.cards,viewIds]);
@@ -111,7 +120,43 @@ export function App() {
   async function switchBase(key:string){try{await persist(s);window.speechSynthesis?.cancel();window.location.href=import.meta.env.BASE_URL+(key==='main'?'':'?base='+encodeURIComponent(key));}catch(e){M(String(e));}}
 
   const active = studyPhrases.filter(p=>!p.archived);
-  const german = classicOnly?[]:active.filter(isGerman);
+  const german = generic?[]:active.filter(isGerman);
+  const leitnerScope=scopeKey(profile?.id);
+  const [clock,setClock]=useState(()=>new Date());
+  const [leitnerBusy,setLeitnerBusy]=useState(false);
+  const leitnerLock=useRef(false);
+  const allLeitnerIds=useMemo(()=>visible.filter(p=>!p.archived).map(p=>p.id),[visible]);
+  const leitnerDay=s.leitner?studyDay(s.leitner.config.zone,clock):'';
+  const leitner=useMemo(()=>s.leitner&&method==='leitner'?ensureDaily(s.leitner,leitnerScope,allLeitnerIds,leitnerDay):s.leitner,[s.leitner,method,leitnerScope,allLeitnerIds,leitnerDay]);
+  useEffect(()=>{
+    if(method!=='leitner')return;
+    const tick=()=>setClock(new Date());tick();
+    const timer=window.setInterval(tick,15000);window.addEventListener('focus',tick);document.addEventListener('visibilitychange',tick);
+    return()=>{clearInterval(timer);window.removeEventListener('focus',tick);document.removeEventListener('visibilitychange',tick)};
+  },[method]);
+  useEffect(()=>{if(ready&&method==='leitner'&&leitner&&leitner!==s.leitner&&!leitnerLock.current)void mutateLeitner(l=>l)},[ready,method,leitner,s.leitner]);
+  async function mutateLeitner(change:(l:LeitnerState,day:string)=>LeitnerState){
+    if(leitnerLock.current)return;leitnerLock.current=true;setLeitnerBusy(true);
+    try{
+      await writes.current;
+      const next=await db.transaction('rw',db.table('state'),async()=>{
+        const table=db.table('state'),value=((await table.get(stateKey))?.value||s) as Store;
+        const state=value.leitner||emptyLeitner(),day=studyDay(state.config.zone);
+        const prepared=ensureDaily(state,leitnerScope,profileCards(value).filter(p=>!p.archived).map(p=>p.id),day);
+        const result={...value,leitner:change(prepared,day)};
+        await table.put({id:stateKey,value:result});return result;
+      });
+      setClock(new Date());persisted.current=next;S(next);return true;
+    }catch(e){M(String(e));return false;}finally{leitnerLock.current=false;setLeitnerBusy(false)}
+  }
+  async function changeLearningMethod(m:LearningMethod){
+    if(leitnerLock.current)return;
+    const next={...s,learningMethod:m,...(m==='leitner'?{leitner:s.leitner||emptyLeitner()}:{})};
+    try{await persist(next);persisted.current=next;S(next);restoreSession(next);T('Сегодня');window.speechSynthesis?.cancel();}catch(e){M(String(e))}
+  }
+  async function beginLeitner(mode:SessionMode,list=active){
+    if(await mutateLeitner(l=>startSession(l,leitnerScope,mode,selectedFilter||list!==active?list.map(p=>p.id):undefined))){T('Тренировка');window.scrollTo(0,0);}
+  }
   const failed = active.filter((p) => history.get(p.id)?.at(-1)?.ok === false);
   const [speed, Speed] = useState(() => Math.max(0.7, Math.min(1.2, Number(readSpeed()) || 0.9)));
   function restoreSession(value:Store){
@@ -221,7 +266,7 @@ export function App() {
     }
     return { newUsed: n, oldUsed: o };
   }, [viewEvents]);
-  const due = queue(
+  const due = method==='leitner'?[]:queue(
     active,
     viewCards,
     Math.max(0, s.limits[0] - newUsed),
@@ -380,12 +425,13 @@ export function App() {
         const table=db.table('state'),value=(await table.get(stateKey))?.value as Store;
         const last=value?.lastImport;if(!last||last.batchId!==s.lastImport?.batchId)throw Error('Импорт изменён');
         if(value.profiles?.some(p=>p.source==='batch:'+last.batchId))throw Error('Исходные данные используются учебным профилем; отмена импорта небезопасна');
-        const protectedIds=new Set([...Object.keys(value.cards),...value.events.map(e=>e.id),...(value.resume?.ids||[]),...Object.values(value.profileResumes||{}).flatMap(q=>q.ids)]);
+        const protectedIds=new Set([...Object.keys(value.cards),...Object.keys(value.leitner?.cards||{}),...value.events.map(e=>e.id),...(value.resume?.ids||[]),...Object.values(value.profileResumes||{}).flatMap(q=>q.ids)]);
         for(const p of value.profiles||[])if(p.source==='base'){
           const prefix='profile:'+p.id+':';
           for(const id of [...protectedIds,...Object.keys(p.prefs||{})])if(id.startsWith(prefix))protectedIds.add(id.slice(prefix.length));
         }
         const out={...value,phrases:undoImport(value.phrases,last.changes,protectedIds),imports:(value.imports||[]).filter(b=>b.id!==last.batchId),lastImport:undefined};
+        if(out.leitner){const valid=new Set(out.phrases.map(p=>p.id));const scopes=Object.fromEntries(Object.entries(out.leitner.queues).map(([key,q])=>{const allowed=key==='base'?valid:new Set(profileCards({...out,activeProfile:key.slice(8)}).map(p=>p.id));return [key,{...q,pending:q.pending.filter(id=>allowed.has(id)),session:q.session?{...q.session,ids:q.session.ids?.filter(id=>allowed.has(id))}:undefined}]}));out.leitner={...out.leitner,queues:scopes};}
         await table.put({id:stateKey,value:out});return out;
       });
       persisted.current=next;S(next);restoreSession(next);M('Последний импорт отменён');
@@ -407,7 +453,7 @@ export function App() {
         await refreshModules();M('Самостоятельная база восстановлена');return;
       }
       if(!window.confirm('Заменить текущую базу и её прогресс данными резервной копии?'))return;
-      const next=v as unknown as Store;await persist(next);persisted.current=next;S(next);setSection('');restoreSession(next);M('Резервная копия восстановлена');
+      const next=v as unknown as Store;await persist(next,true);persisted.current=next;S(next);setSection('');restoreSession(next);M('Резервная копия восстановлена');
     } catch (e) {M(String(e));}
   }
   return (
@@ -430,7 +476,7 @@ export function App() {
           ◐
         </button>
         <FullscreenButton onError={M} />
-{!isAndroid()&&<StudyControls mode={mode} onMode={changeMode} prefs={prefs} onChange={setPrefs} training={tab==='Тренировка'} onPause={()=>{window.speechSynthesis?.cancel();T('Сегодня')}}/>}
+{!isAndroid()&&<StudyControls hideDrillMode={method!=='hybrid'||generic} mode={mode} onMode={changeMode} prefs={prefs} onChange={setPrefs} training={tab==='Тренировка'} onPause={()=>{window.speechSynthesis?.cancel();T('Сегодня')}}/>}
         </div>
       </header>
       {message && (
@@ -448,7 +494,8 @@ export function App() {
       ) : tab === 'Сегодня' ? (
         <>
         {(moduleKey||sectionFilters.length>0)&&<section className="card"><h2>{s.modules?.[0]?.module_id||(moduleKey?moduleKey.slice(7):kern?'Kern-1000':'Основная база')} · {visible.length}</h2><label>Учебный раздел<select aria-label="Учебный раздел" value={section} onChange={e=>setSection(e.target.value)}><option value="">Все разделы · {visible.length}</option>{sectionFilters.map(f=><option key={f.id} value={f.id}>{f.label} · {visible.filter(p=>p.collections?.includes(f.collection)).length}</option>)}</select></label></section>}
-        {currentResume&&session[index]&&<button onClick={()=>T('Тренировка')}>Продолжить тренировку · {index+1}/{session.length}</button>}
+        {method==='leitner'&&leitner?<LeitnerHome state={leitner} scope={leitnerScope} day={leitnerDay} phrases={active} busy={leitnerBusy} onStart={m=>void beginLeitner(m)} onResume={()=>T('Тренировка')}/>:<>
+        {currentResume&&session[index]&&(!classicOnly||!currentResume.kind||currentResume.kind==='correction')&&<button onClick={()=>T('Тренировка')}>Продолжить тренировку · {index+1}/{session.length}</button>}
         <TodayTab
           key={profile?.id||'base'}
           classicOnly={classicOnly}
@@ -471,7 +518,10 @@ export function App() {
             begin(practiceList(list, viewEvents, kind, viewCards), kind);
           }}
         />
+        </>}
         </>
+      ) : tab === 'Тренировка' && method==='leitner' && leitner ? (
+        <LeitnerTraining state={leitner} scope={leitnerScope} day={leitnerDay} phrases={visible} generic={generic} media={(id,side)=><LocalMedia items={media.get(id)} side={side} reverse={!generic}/>} busy={leitnerBusy} speak={speak} onAnswer={(id,a,kind)=>void mutateLeitner((l,day)=>answer(l,leitnerScope,day,id,a,kind))} onHome={()=>T('Сегодня')} onActive={()=>void changeLearningMethod('classic')}/>
       ) : tab === 'Тренировка' && session[index] ? (
         practice && practice !== 'correction' ? (
           <>
@@ -498,6 +548,7 @@ export function App() {
         ) : (
           <TrainingTab
             classicOnly={classicOnly}
+            media={media.get(session[index].id)}
             fixedDirection={!!profile}
             mode={mode}
             correction={practice === 'correction' ? practiceResult : undefined}
@@ -509,16 +560,16 @@ export function App() {
             events={viewEvents}
             speak={speak}
             onRate={rate}
-            onAdd={profile?undefined:add}
+            onAdd={profile||method!=='hybrid'?undefined:add}
           />
         )
       ) : tab === 'База' ? (
         <>
 
-        <LibraryTab imports={profile?[]:s.imports||[]} modules={s.modules||[]} derived={!!profile} sourceRows={projection?.sourceRows} sourceLookup={projection?.lookup} cards={viewCards} events={viewEvents} onBulk={items=>saveLibrary(items,true)} key={(profile?.id||'base')+':'+(shared?.nonce||'library')} shared={profile?undefined:shared} onSharedConsumed={()=>setShared(undefined)} phrases={visible} speak={speak} onSave={p=>saveLibrary([p])} onStudy={list=>begin(queue(list,viewCards,Math.max(0,s.limits[0]-newUsed),Math.max(0,s.limits[1]-oldUsed)))} />
+        <LibraryTab leitner={method==='leitner'} media={media} imports={profile?[]:s.imports||[]} modules={s.modules||[]} derived={!!profile} sourceRows={projection?.sourceRows} sourceLookup={projection?.lookup} cards={viewCards} events={viewEvents} onBulk={items=>saveLibrary(items,true)} key={(profile?.id||'base')+':'+(shared?.nonce||'library')} shared={profile?undefined:shared} onSharedConsumed={()=>setShared(undefined)} phrases={visible} speak={speak} onSave={p=>saveLibrary([p])} onStudy={list=>method==='leitner'?void beginLeitner('all',list):begin(queue(list,viewCards,Math.max(0,s.limits[0]-newUsed),Math.max(0,s.limits[1]-oldUsed)))} />
         </>
       ) : tab === 'Прогресс' ? (
-        <ProgressTab
+        method==='leitner'&&leitner?<LeitnerHome state={leitner} scope={leitnerScope} day={leitnerDay} phrases={active} statsOnly onStart={()=>{}} onResume={()=>{}}/>:<ProgressTab
           generic={classicOnly}
           cards={viewCards}
           phrases={visible}
@@ -528,11 +579,14 @@ export function App() {
           total={visible.length}
         />
       ) : tab === 'Голос' ? (
-        classicOnly?<p>Для разговорной практики выберите основной или языковой профиль.</p>:<VoiceTrainer phrases={german} />
+        generic?<p>Для разговорной практики выберите основной или языковой профиль.</p>:<VoiceTrainer phrases={german} />
       ) : tab === 'Настройки ИИ' ? (
         <AISettings />
       ) : (
         profileOpen?<React.Suspense fallback={<p>Загрузка профилей…</p>}><ProfileManager data={s} onSave={saveProfile} onSelect={switchProfile} onClose={()=>setProfileOpen(false)}/></React.Suspense>:importOpen?<React.Suspense fallback={<p>Загрузка мастера импорта…</p>}><ImportWizard current={currentBase} templates={s.templates} targets={[{key:'main',label:'Основная база'},{key:'kern',label:'Kern-1000'},...moduleIds.map(key=>({key,label:key.slice(7)}))]} onReadTarget={readImportTarget} onCommit={commitImport} onClose={()=>setImportOpen(false)}/></React.Suspense>:<SettingsTab
+          method={method}
+          onMethod={m=>void changeLearningMethod(m)}
+          methodSettings={method==='leitner'&&s.leitner?<LeitnerSettings key={leitnerScope} config={s.leitner.config} onSave={(config:LeitnerConfig)=>void mutateLeitner(l=>({...l,config}))}/>:undefined}
           speed={speed}
           limits={s.limits}
           onSpeed={(n) => {

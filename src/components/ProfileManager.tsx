@@ -1,3 +1,4 @@
+import {rowMedia} from '../lib/importMedia';
 import React,{useMemo,useState} from 'react';
 import {currentProfile,makeProfileCard,readSource,sameTask,sourceOptions,type CardProfile,type ProfileData,type ProfileDraft} from '../lib/cardProfiles';
 import {FieldMapping,CardPreview} from './FieldMapping';
@@ -23,7 +24,7 @@ export function ProfileManager({data,onSave,onSelect,onClose}:{data:ProfileData;
  <label><input type="checkbox" checked={language} onChange={e=>L(e.target.checked)} disabled={busy}/> Использовать языковые упражнения Hybrid</label><small>Включайте только для пар «немецкая фраза — русский перевод». Для грамматики, управления и других произвольных заданий используйте карточки вопрос–ответ.</small>
  {sampleCount>0&&<div className="tool-row"><button disabled={sample===0||busy} onClick={()=>P(v=>v-1)}>←</button><span>Пример {sample+1} из {sampleCount}</span><button disabled={sample+1===sampleCount||busy} onClick={()=>P(v=>v+1)}>→</button></div>}
  {src&&<FieldMapping fields={src.fields} row={record?.row} mapping={mapping} onChange={M} allowDiscard={false}/>}
- <CardPreview phrase={preview}/>
+ <CardPreview phrase={preview} media={rowMedia(record?.row,data.imports?.find(b=>draft.source==='batch:'+b.id)?.media,draft.mapping)}/>
  {changed&&<p role="note">Изменён основной вопрос, ответ или тип задания. Будет создан отдельный профиль. Прежний профиль, его прогресс и очередь останутся доступными.</p>}
  {editing&&!changed&&<p>Изменения отображения сохранят текущий прогресс.</p>}
  {error&&<p role="alert">{error}</p>}

@@ -1,3 +1,4 @@
+import {methods,validateLeitner} from './leitner';
 import {taskValidator,validateProfiles,validateResume,validateTemplates,type ProfileData,type Resume} from './cardProfiles';
 import type {Phrase} from './parser';
 import {validateImportBatches} from './universalImport';
@@ -62,6 +63,8 @@ export function validateBackup(v: any) {
   const profileData:ProfileData={phrases:phrases as unknown as Phrase[],modules,imports};
   const profiles=v.profiles===undefined?undefined:validateProfiles(v.profiles,profileData);
   const allowed=taskValidator({...profileData,profiles});
+  if(v.learningMethod!==undefined&&!methods.includes(v.learningMethod))throw Error('Неизвестная методика');
+  const leitner=v.leitner===undefined?undefined:validateLeitner(v.leitner,allowed,(profiles||[]).map(p=>p.id));
   const templates=v.templates===undefined?undefined:validateTemplates(v.templates);
   if(v.activeProfile!==undefined&&(typeof v.activeProfile!=='string'||v.activeProfile!==''&&!profiles?.some(p=>p.id===v.activeProfile)))throw Error('Неизвестный выбранный профиль');
   const resume=v.resume===undefined?undefined:validateResume(v.resume,id=>ids.has(id));
@@ -111,7 +114,7 @@ export function validateBackup(v: any) {
     }),
   );
   if(v.baseKey!==undefined&&(typeof v.baseKey!=='string'||!['main','kern'].includes(v.baseKey)&&(!v.baseKey.startsWith('module:')||v.baseKey.length<=7||v.baseKey.length>107)))throw Error('Некорректный идентификатор базы');
-  return { ...(modules===undefined?{}:{modules}), ...(v.baseKey===undefined?{}:{baseKey:v.baseKey as string}), ...(imports===undefined?{}:{imports}), ...(profiles===undefined?{}:{profiles}), ...(templates===undefined?{}:{templates}), ...(v.activeProfile===undefined?{}:{activeProfile:v.activeProfile as string}), ...(resume===undefined?{}:{resume}), ...(profileResumes===undefined?{}:{profileResumes}), phrases, cards, events, limits: [...v.limits], light: !!v.light };
+  return { ...(v.learningMethod===undefined?{}:{learningMethod:v.learningMethod}), ...(leitner===undefined?{}:{leitner}), ...(modules===undefined?{}:{modules}), ...(v.baseKey===undefined?{}:{baseKey:v.baseKey as string}), ...(imports===undefined?{}:{imports}), ...(profiles===undefined?{}:{profiles}), ...(templates===undefined?{}:{templates}), ...(v.activeProfile===undefined?{}:{activeProfile:v.activeProfile as string}), ...(resume===undefined?{}:{resume}), ...(profileResumes===undefined?{}:{profileResumes}), phrases, cards, events, limits: [...v.limits], light: !!v.light };
 }
 export function serializeBackup(state: unknown): string {
   return JSON.stringify(validateBackup(state), null, 2);

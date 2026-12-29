@@ -1,3 +1,5 @@
+import {LocalMedia} from '../components/LocalMedia';
+import type {CardMedia} from '../lib/importMedia';
 import React, { useMemo, useState } from 'react';
 import { isGerman } from '../lib/cardStudio';
 import { activities, profile } from '../lib/activities';
@@ -33,6 +35,7 @@ export function initialMode(): Mode {
 }
 type Rate = (g: Grade, errors: number, details?: AttemptDetails) => void;
 export function TrainingTab(p: {
+  media?:CardMedia[];
   correction?: (d: AttemptDetails) => void;
   classicOnly?:boolean;
   fixedDirection?:boolean;
@@ -47,7 +50,7 @@ export function TrainingTab(p: {
   onRate: Rate;
   onAdd?: (c: Chunk[], destination: 'now'|'end'|'library') => number;
 }) {
-  const card = useMemo(() => p.classicOnly?null:toChunk(p.phrase), [p.phrase,p.classicOnly]),
+  const card = useMemo(() => p.classicOnly||p.media?.length?null:toChunk(p.phrase), [p.phrase,p.classicOnly,p.media]),
     deck = useMemo(() => p.classicOnly?[]:p.phrases.map(toChunk).filter((x): x is Chunk => x !== null), [p.phrases,p.classicOnly]);
   const history = p.events.filter((e) => e.id === p.phrase.id);
   const stats = profile(history);
@@ -77,6 +80,7 @@ export function TrainingTab(p: {
         <LegacyDrill
           key={'drill:' + p.phrase.id}
           phrase={p.phrase}
+          media={p.media}
           fixedDirection={p.fixedDirection}
           classicOnly={p.classicOnly}
           correction={p.correction}
@@ -146,6 +150,7 @@ function AnswerHistory({ events }: { events: StudyEvent[] }) {
 }
 function LegacyDrill({
   phrase,
+  media,
   speak,
   onRate,
   progress,
@@ -153,6 +158,7 @@ function LegacyDrill({
   fixedDirection,
   classicOnly,
 }: {
+  media?:CardMedia[];
   fixedDirection?:boolean;
   classicOnly?:boolean;
   correction?: (d: AttemptDetails) => void;
@@ -167,10 +173,11 @@ function LegacyDrill({
   return (
     <section>
       {!fixedDirection&&<div className="tool-row"><button aria-pressed={!reverse} disabled={show} onClick={()=>Rev(false)}>RU → язык</button><button aria-pressed={reverse} disabled={show} onClick={()=>Rev(true)}>Язык → RU</button></div>}
-      <h2>{(reverse?phrase.de:phrase.ru).replace('|',' ')}</h2>
+      <h2>{(reverse?phrase.de:phrase.ru).replace('|',' ')}</h2><LocalMedia items={media} side="front" reverse={reverse}/>
       {show ? (
         <>
           <p>{(reverse?phrase.ru:phrase.de).replace('|',' ')}</p>{phrase.forms&&<small>{phrase.forms}</small>}{phrase.rule&&<p>{phrase.rule}</p>}{phrase.exampleDe&&<p>{phrase.exampleDe}<br/><small>{phrase.exampleRu}</small></p>}
+          <LocalMedia items={media} side="back" reverse={reverse}/>
           <div className="tool-row">
             <button onClick={() => speak(phrase.de.replace('|',' '),phrase.language)}>Прослушать</button>
             {!classicOnly&&<button onClick={() => SH((x) => !x)}>Shadowing</button>}

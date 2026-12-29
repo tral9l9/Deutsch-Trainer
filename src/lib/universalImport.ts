@@ -1,3 +1,4 @@
+import {validateMedia,type ImportMedia} from './importMedia';
 import type {Phrase} from './parser';
 import {validateModule, moduleCards, type StudyModule} from './structuredImport';
 
@@ -5,8 +6,8 @@ export const MAX_TEXT_BYTES=12*1024*1024, MAX_ROWS=30000, MAX_FIELDS=128;
 export type Row=Record<string,unknown>;
 export type Role='de'|'ru'|'rule'|'forms'|'verb'|'exampleDe'|'exampleRu'|'topic'|'id'|'info'|'meta'|'hidden'|'discard';
 export type Mapping=Record<string,Role>;
-export type ImportDocument={format:'CSV'|'TSV'|'TXT'|'JSON'|'APKG';name:string;rows:Row[];fields:string[];metadata?:Row;module?:StudyModule};
-export type ImportBatch={id:string;name:string;format:ImportDocument['format'];rows:Row[];metadata?:Row;mapping:Mapping;links:{row:number;cardId:string}[];createdAt:number};
+export type ImportDocument={format:'CSV'|'TSV'|'TXT'|'JSON'|'APKG';name:string;rows:Row[];fields:string[];metadata?:Row;media?:ImportMedia[];module?:StudyModule};
+export type ImportBatch={id:string;name:string;format:ImportDocument['format'];rows:Row[];metadata?:Row;media?:ImportMedia[];mapping:Mapping;links:{row:number;cardId:string}[];createdAt:number};
 export type DuplicatePolicy='skip'|'merge'|'update'|'separate';
 export type ImportChange={id:string;before?:Phrase;after:Phrase};
 export type ImportPlan={batch:ImportBatch;changes:ImportChange[];total:number;invalid:number;duplicates:number;added:number;updated:number;skipped:number;sections:string[]};
@@ -81,11 +82,12 @@ export function analyzeText(name:string,input:string,header?:boolean):ImportDocu
 }
 export function inferMapping(doc:ImportDocument):Mapping{
  const map:Mapping=Object.fromEntries(doc.fields.map(f=>[f,aliases[normalized(f)]||'hidden']));
- if(!Object.values(map).includes('de')&&!Object.values(map).includes('ru')&&doc.fields.length>=2){
-  const first=doc.rows.slice(0,10).map(r=>fieldText(r[doc.fields[0]])).join(' ');
-  const second=doc.rows.slice(0,10).map(r=>fieldText(r[doc.fields[1]])).join(' ');
+ const candidates=doc.format==='APKG'?doc.fields.filter(f=>!f.startsWith('anki_')&&!['deck','tags'].includes(f)):doc.fields;
+ if(!Object.values(map).includes('de')&&!Object.values(map).includes('ru')&&candidates.length>=2){
+  const first=doc.rows.slice(0,10).map(r=>fieldText(r[candidates[0]])).join(' ');
+  const second=doc.rows.slice(0,10).map(r=>fieldText(r[candidates[1]])).join(' ');
   const reverse=/[а-яё]/i.test(first)&&!/[а-яё]/i.test(second);
-  map[doc.fields[0]]=reverse?'ru':'de';map[doc.fields[1]]=reverse?'de':'ru';
+  map[candidates[0]]=reverse?'ru':'de';map[candidates[1]]=reverse?'de':'ru';
   if(doc.fields[2]&&doc.fields[2]==='Поле 3')map[doc.fields[2]]='rule';
   if(doc.fields[3]&&doc.fields[3]==='Поле 4')map[doc.fields[3]]='forms';
   if(doc.fields[4]&&doc.fields[4]==='Поле 5')map[doc.fields[4]]='verb';
@@ -125,8 +127,9 @@ export function makeImportPlan(doc:ImportDocument,map:Mapping,existing:Phrase[],
   }
   if(current.has(p.id))throw Error('Коллизия идентификатора');set(p);added++;links.push({row:index,cardId:p.id});
  });
- const rows=doc.rows.map(row=>Object.fromEntries(Object.entries(row).filter(([k])=>map[k]!=='discard')));
- return {batch:{id:batchId,name:doc.name,format:doc.format,rows,metadata:doc.metadata,mapping:{...map},links,createdAt},changes:[...changes.values()],total:doc.rows.length,invalid,duplicates,added,updated,skipped,sections:[...sections]};
+ const rows=doc.rows.map(row=>{const out=Object.fromEntries(Object.entries(row).filter(([k])=>map[k]!=='discard'));if(doc.format==='APKG'){if(Array.isArray(out.anki_original_fields)&&Array.isArray(row.anki_field_names))out.anki_original_fields=out.anki_original_fields.map((v,i)=>map[(row.anki_field_names as string[])[i]]==='discard'?null:v);if(Array.isArray(out.anki_media_refs))out.anki_media_refs=out.anki_media_refs.filter(r=>r&&map[r.field]!=='discard');}return out;});
+ const refs=new Set(rows.flatMap(r=>Array.isArray(r.anki_media_refs)?r.anki_media_refs.map(x=>x?.name):[]));const media=doc.media?.filter(m=>refs.has(m.name));
+ return {batch:{id:batchId,name:doc.name,format:doc.format,rows,metadata:doc.metadata,...(media?.length?{media}:{}),mapping:{...map},links,createdAt},changes:[...changes.values()],total:doc.rows.length,invalid,duplicates,added,updated,skipped,sections:[...sections]};
 }
 export function applyImport(phrases:Phrase[],plan:ImportPlan){const result=new Map(phrases.map(p=>[p.id,p]));for(const c of plan.changes)result.set(c.id,c.after);return [...result.values()];}
 export function undoImport(phrases:Phrase[],changes:ImportChange[],protectedIds:Set<string>){
@@ -139,5 +142,5 @@ export function validateImportBatches(value:unknown,ids:Set<string>):ImportBatch
  return value.map(x=>{if(!object(x)||!nonempty(x.id)||seen.has(x.id as string)||!nonempty(x.name)||!['CSV','TSV','TXT','JSON','APKG'].includes(String(x.format))||!Array.isArray(x.rows)||!object(x.mapping)||!Array.isArray(x.links)||!Number.isFinite(x.createdAt))throw Error('Некорректный архив импорта');seen.add(x.id as string);
   analyzeRows(String(x.name),x.format as ImportDocument['format'],x.rows as Row[],x.metadata as Row);
   if(!Object.values(x.mapping).every(r=>roles.includes(r as Role))||!x.links.every(l=>object(l)&&Number.isInteger(l.row)&&Number(l.row)>=0&&Number(l.row)<(x.rows as Row[]).length&&typeof l.cardId==='string'&&ids.has(l.cardId)))throw Error('Некорректные связи импорта');
-  return {id:String(x.id),name:String(x.name),format:x.format as ImportDocument['format'],rows:x.rows as Row[],...(object(x.metadata)?{metadata:x.metadata}:{}),mapping:x.mapping as Mapping,links:x.links.map(l=>({row:Number((l as Row).row),cardId:String((l as Row).cardId)})),createdAt:Number(x.createdAt)};});
+  return {id:String(x.id),name:String(x.name),format:x.format as ImportDocument['format'],rows:x.rows as Row[],...(object(x.metadata)?{metadata:x.metadata}:{}),...(x.media===undefined?{}:{media:validateMedia(x.media)}),mapping:x.mapping as Mapping,links:x.links.map(l=>({row:Number((l as Row).row),cardId:String((l as Row).cardId)})),createdAt:Number(x.createdAt)};});
 }

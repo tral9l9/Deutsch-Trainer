@@ -17,3 +17,22 @@ it('reads classic Anki SQLite notes, tags, decks, fields and source IDs without 
  expect(()=>readAnki('bad.apkg',zipSync({'../evil':strToU8('x')}),SQL)).toThrow(/Небезопасный/);
  expect(()=>readAnki('modern.apkg',zipSync({'collection.anki21b':strToU8('x')}),SQL)).toThrow(/Zstandard/);
 });
+it('imports modern Zstandard package and safe media, skips unsafe files, retains local bytes in backup',async()=>{
+ const SQL=await initSqlJs();const db=new SQL.Database();
+ db.run('CREATE TABLE col(id INTEGER);CREATE TABLE notetypes(id INTEGER,name TEXT);CREATE TABLE fields(ntid INTEGER,ord INTEGER,name TEXT);CREATE TABLE decks(id INTEGER,name TEXT);CREATE TABLE notes(id INTEGER,guid TEXT,mid INTEGER,tags TEXT,flds TEXT);CREATE TABLE cards(id INTEGER,nid INTEGER,did INTEGER);');
+ db.run("INSERT INTO notetypes VALUES(1,'Basic');INSERT INTO fields VALUES(1,0,'Front'),(1,1,'Back');INSERT INTO decks VALUES(2,'German');INSERT INTO cards VALUES(5,1,2);");
+ db.run('INSERT INTO notes VALUES(1,\'GUID\',1,\'tag\',?)',['помогать\x1fhelfen<img src="pixel.png">[sound:voice.wav]<img src="bad.svg">']);
+ const {zstdCompressSync}=await import('node:zlib');
+ const comp=(a:Uint8Array)=>new Uint8Array(zstdCompressSync(a));
+ const png=Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/r9sAAAAASUVORK5CYII='),c=>c.charCodeAt(0));
+ const wav=new Uint8Array(44);wav.set(strToU8('RIFF'),0);wav.set(strToU8('WAVE'),8);
+ const proto=(name:string)=>{const a=strToU8(name);return [10,a.length+2,10,a.length,...a];};
+ const media=comp(Uint8Array.from([...proto('pixel.png'),...proto('voice.wav'),...proto('bad.svg')]));
+ const file=zipSync({'collection.anki21b':comp(db.export()),meta:Uint8Array.of(8,3),media,'0':comp(png),'1':comp(wav),'2':comp(strToU8('<svg onload="alert(1)"/>'))});db.close();
+ const d=readAnki('modern.apkg',file,SQL);expect(d.rows[0]).toMatchObject({Front:'помогать',deck:'German',anki_card_ids:['5']});expect(d.media?.map(m=>m.mime)).toEqual(['image/png','audio/wav']);
+ const plan=makeImportPlan(d,inferMapping(d),[],'skip','','b',1);
+ const {validateImportBatches}=await import('./universalImport');
+ expect(validateImportBatches([plan.batch],new Set([plan.changes[0].id]))[0].media).toEqual(d.media);
+ const {mediaForCards}=await import('./importMedia');expect(mediaForCards([plan.batch]).get(plan.changes[0].id)?.length).toBe(2);
+ expect(()=>validateImportBatches([{...plan.batch,media:[{name:'bad.svg',mime:'image/svg+xml',data:btoa('<svg/>')}]}],new Set([plan.changes[0].id]))).toThrow();
+});

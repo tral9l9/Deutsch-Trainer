@@ -462,15 +462,15 @@ test('classic Anki APKG is analyzed by local worker',async({page})=>{
  const SQL=await initSqlJs();const db=new SQL.Database();
  db.run('CREATE TABLE col(models TEXT,decks TEXT);CREATE TABLE notes(id INTEGER,guid TEXT,mid INTEGER,tags TEXT,flds TEXT);CREATE TABLE cards(id INTEGER,nid INTEGER,did INTEGER);');
  db.run('INSERT INTO col VALUES (?,?)',[JSON.stringify({'1':{flds:[{name:'Front'},{name:'Back'}]}}),JSON.stringify({'1':{name:'Deutsch'}})]);
- db.run('INSERT INTO notes VALUES(1,\'A\',1,\' x \',?)',['помогать\x1f<b>helfen</b>']);db.run('INSERT INTO cards VALUES(1,1,1)');
- const buffer=Buffer.from(zipSync({'collection.anki2':db.export()}));db.close();
+ db.run('INSERT INTO notes VALUES(1,\'A\',1,\' x \',?)',['помогать\x1f<b>helfen</b><img src="pixel.png">']);db.run('INSERT INTO cards VALUES(1,1,1)');
+ const buffer=Buffer.from(zipSync({'collection.anki2':db.export(),media:Buffer.from(JSON.stringify({'0':'pixel.png'})),'0':Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/r9sAAAAASUVORK5CYII=','base64')}));db.close();
  await page.goto('/Deutsch-Trainer/');await expect(page.getByRole('combobox',{name:'Учебная база'})).toBeVisible();
  await page.evaluate(async()=>{await navigator.serviceWorker.ready;});
  await expect.poll(()=>page.evaluate(()=>Boolean(navigator.serviceWorker.controller))).toBe(true);
  const openImport=async()=>{await page.getByRole('button',{name:'Открыть меню'}).click();await page.getByRole('button',{name:'Настройки',exact:true}).click();await page.getByRole('button',{name:'Импорт учебной базы'}).click();};
  await openImport();
  await page.getByLabel('Файл учебной базы').setInputFiles({name:'test.apkg',mimeType:'application/octet-stream',buffer});
- await expect(page.getByText('Предпросмотр карточки')).toBeVisible({timeout:30000});
+ await expect(page.getByText('Предпросмотр карточки')).toBeVisible({timeout:30000});await expect(page.getByRole('img',{name:'pixel.png'})).toBeVisible();
  await expect(page.getByText('helfen',{exact:true}).last()).toBeVisible();
  await page.getByRole('button',{name:'Далее: место импорта'}).click();
  await page.getByRole('button',{name:'Подтвердить импорт'}).click();
@@ -478,7 +478,7 @@ test('classic Anki APKG is analyzed by local worker',async({page})=>{
  await page.context().setOffline(true);await page.reload();
  await expect(page.getByRole('combobox',{name:'Учебная база'})).toBeVisible();await openImport();
  await page.getByLabel('Файл учебной базы').setInputFiles({name:'offline.apkg',mimeType:'application/octet-stream',buffer});
- await expect(page.getByText('Предпросмотр карточки')).toBeVisible({timeout:30000});
+ await expect(page.getByText('Предпросмотр карточки')).toBeVisible({timeout:30000});await expect(page.getByRole('img',{name:'pixel.png'})).toBeVisible();
  await expect(page.getByText('helfen',{exact:true}).last()).toBeVisible();
 });
 
@@ -586,4 +586,42 @@ test('card profiles reuse source rows, preserve checkpoints and FSRS on display 
   await ps.selectOption('');await p.getByRole('button',{name:/Продолжить тренировку · 1\/2/}).click();
   await expect(p.getByRole('heading',{name:'помогать',exact:true})).toBeVisible();
  }finally{await fresh.close();}
+});
+
+test('Leitner and FSRS Classic preserve independent progress and resume a daily queue offline',async({page,browser})=>{
+ await page.setViewportSize({width:360,height:800});
+ await page.goto('/Deutsch-Trainer/');
+ const bases=page.getByRole('combobox',{name:'Учебная база'});
+ await expect(bases).toBeVisible();
+ const nav=async(name:string,p=page)=>{await p.getByRole('button',{name:'Открыть меню'}).click();await p.getByRole('button',{name,exact:true}).click();};
+ const method=async(m:string,p=page)=>{await nav('Настройки',p);await p.getByRole('combobox',{name:'Методика обучения'}).selectOption(m);};
+ await nav('Настройки');await page.getByRole('button',{name:'Импорт учебной базы'}).click();
+ await page.getByLabel('Файл учебной базы').setInputFiles({name:'leitner.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify([{de:'helfen',ru:'помогать'},{de:'gehen',ru:'идти'}]))});
+ await page.getByRole('button',{name:'Далее: место импорта'}).click();
+ await page.getByRole('button',{name:'Подтвердить импорт'}).click();
+ await expect(bases.locator('option[value="module:leitner"]')).toHaveCount(1);await bases.selectOption('module:leitner');
+ await method('classic');await page.getByRole('button',{name:'Начать тренировку ↗'}).click();await page.getByRole('button',{name:'Показать ответ',exact:true}).click();await page.locator('.grade-3').click();
+ await page.getByRole('button',{name:'Пауза',exact:true}).click();
+ await method('leitner');await expect(page.getByRole('heading',{name:'Лейтнер',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Начать обучение',exact:true}).click();
+ await page.getByRole('button',{name:'Прочитал и понял'}).click();
+ await expect(page.getByRole('heading',{name:'Повторить сегодня ещё один раз для закрепления?'})).toBeVisible();
+ await page.reload();await page.getByRole('button',{name:'Продолжить занятие'}).click();
+ await page.getByRole('button',{name:'Да, повторить в конце занятия'}).click();
+ await page.getByRole('button',{name:'Прочитал и понял'}).click();await page.getByRole('button',{name:'Нет, достаточно'}).click();
+ await expect(page.getByText('Дополнительное закрепление',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Показать ответ',exact:true}).click();await page.getByRole('button',{name:'Не вспомнил',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Занятие завершено'})).toBeVisible();
+ await page.getByRole('button',{name:'К коробке'}).click();
+ await expect(page.getByRole('button',{name:'Начать обучение',exact:true})).toBeDisabled();
+ await method('hybrid');await expect(page.getByRole('button',{name:/Продолжить тренировку · 2\/2/})).toBeVisible();
+ await method('leitner');await expect(page.getByRole('heading',{name:'Сегодня доступно: 0'})).toBeVisible();
+ await page.evaluate(async()=>{await navigator.serviceWorker.ready;});await expect.poll(()=>page.evaluate(()=>Boolean(navigator.serviceWorker.controller))).toBe(true);
+ await page.context().setOffline(true);await page.reload();await expect(page.getByRole('heading',{name:'Сегодня доступно: 0'})).toBeVisible();await page.context().setOffline(false);
+ await nav('Настройки');
+ const download=page.waitForEvent('download');await page.getByRole('button',{name:/Экспорт резервной копии/}).click();
+ const stream=await (await download).createReadStream();let raw='';for await(const chunk of stream)raw+=chunk;
+ const backup=JSON.parse(raw);expect(backup.learningMethod).toBe('leitner');expect(Object.keys(backup.cards)).toHaveLength(1);expect(backup.events).toHaveLength(1);expect(Object.keys(backup.leitner.cards)).toHaveLength(2);expect(backup.leitner.queues.base.completed).toHaveLength(2);expect(Object.values<any>(backup.leitner.cards).every(c=>c.box===2&&c.errors===0)).toBe(true);expect(Object.values<any>(backup.leitner.cards).reduce((n,c)=>n+c.extras,0)).toBe(1);
+ const context=await browser.newContext({baseURL:'http://127.0.0.1:4173'});
+ try{const p=await context.newPage();await p.goto('/Deutsch-Trainer/');await expect(p.getByRole('combobox',{name:'Учебная база'})).toBeVisible();await nav('Настройки',p);p.once('dialog',d=>d.accept());await p.getByLabel('Восстановление резервной копии',{exact:true}).setInputFiles({name:'leitner-backup.json',mimeType:'application/json',buffer:Buffer.from(raw)});const b=p.getByRole('combobox',{name:'Учебная база'});await expect(b.locator('option[value="module:leitner"]')).toHaveCount(1);await b.selectOption('module:leitner');await expect(p.getByRole('heading',{name:'Сегодня доступно: 0'})).toBeVisible();}finally{await context.close();}
 });
