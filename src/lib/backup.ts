@@ -91,7 +91,7 @@ export function validateBackup(v: any) {
       return [id, out];
     }),
   );
-  return { modules:validateModules(v.modules), phrases, cards, events, limits: [...v.limits], light: !!v.light };
+  return { ...(v.modules===undefined?{}:{modules:validateModules(v.modules)}), phrases, cards, events, limits: [...v.limits], light: !!v.light };
 }
 export function serializeBackup(state: unknown): string {
   return JSON.stringify(validateBackup(state), null, 2);
