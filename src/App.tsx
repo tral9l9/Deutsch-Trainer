@@ -31,8 +31,13 @@ type Store = {
   light: boolean;
   resume?: { ids:string[]; index:number; kind:Activity|'correction'|null; correct:number };
 };
-const kern = new URLSearchParams(window.location.search).get('base') === 'kern';
-const db = new Dexie(kern ? 'fluency-kern-1000-v1' : 'fluency-v1');
+const baseParam = new URLSearchParams(window.location.search).get('base') || 'main';
+const kern = baseParam === 'kern';
+const moduleKey = baseParam.startsWith('module:') ? baseParam : '';
+const stateKey = moduleKey || 'main';
+const registry = new Dexie('fluency-v1');
+registry.version(1).stores({state:'id'});
+const db = kern ? new Dexie('fluency-kern-1000-v1') : registry;
 db.version(1).stores({ state: 'id' });
 const defaults: Store = {
   phrases: deck.map((c) => ({
@@ -65,7 +70,7 @@ export function App() {
   const writes=useRef<Promise<unknown>>(Promise.resolve());
   const persisted=useRef<Store|null>(null);
   function persist(value:Store){
-    const task=writes.current.catch(()=>{}).then(()=>db.table('state').put({id:'main',value}));
+    const task=writes.current.catch(()=>{}).then(()=>db.table('state').put({id:stateKey,value}));
     writes.current=task;return task;
   }
   const [shared, setShared] = useState<{text?:string;image?:string;nonce:number}>();
@@ -74,17 +79,43 @@ export function App() {
   const [last, setLast] = useState<{ n: number; correct: number }>();
   const [practiceCorrect, setPracticeCorrect] = useState(0);
   const history = useMemo(() => histories(s.events), [s.events]);
-  const [moduleSelection,selectModule]=useState('');
-  const visible=s.phrases.filter(p=>!moduleSelection||p.moduleId===moduleSelection);
-  const active = visible.filter(p=>!p.archived);
+  const [moduleIds,setModuleIds]=useState<string[]>([]);
+  const [section,setSection]=useState('');
+  const visible=s.phrases;
+  const sectionFilters=moduleKey?(s.modules?.[0]?.filters||[]):[];
+  const selectedFilter=sectionFilters.find(f=>f.id===section);
+  const studyPhrases=selectedFilter?visible.filter(p=>p.collections?.includes(s.modules![0].module_id+' · '+selectedFilter.label)):visible;
+  async function refreshModules(){const keys=await registry.table('state').toCollection().primaryKeys();setModuleIds(keys.filter((k):k is string=>typeof k==='string'&&k.startsWith('module:')));}
+  async function switchBase(key:string){try{await persist(s);window.speechSynthesis?.cancel();window.location.href=import.meta.env.BASE_URL+(key==='main'?'':'?base='+encodeURIComponent(key));}catch(e){M(String(e));}}
+
+  const active = studyPhrases.filter(p=>!p.archived);
   const german = active.filter(isGerman);
   const failed = active.filter((p) => history.get(p.id)?.at(-1)?.ok === false);
   const [speed, Speed] = useState(() => Math.max(0.7, Math.min(1.2, Number(readSpeed()) || 0.9)));
   useEffect(() => {
     let alive = true;
     async function openBase() {
-      const v = await db.table('state').get('main');
-      let initial = defaults;
+      // Move legacy imported modules atomically within the original IndexedDB.
+      await registry.transaction('rw',registry.table('state'),async()=>{
+        const table=registry.table('state');
+        const legacy=await table.get('main');
+        if(!legacy?.value?.modules?.length)return;
+        const old:Store=legacy.value;
+        const moved=new Set<string>();
+        for(const m of old.modules||[]){
+          const key='module:'+m.module_id;
+          const phrases=old.phrases.filter(p=>p.moduleId===m.module_id);
+          const ids=new Set(phrases.map(p=>p.id));ids.forEach(id=>moved.add(id));
+          if(await table.get(key))throw Error('Конфликт переноса базы '+m.module_id);
+          const resume=old.resume?.ids.every(id=>ids.has(id))?old.resume:undefined;
+          await table.put({id:key,value:{...old,modules:[m],phrases,cards:Object.fromEntries(Object.entries(old.cards).filter(([id])=>ids.has(id))),events:old.events.filter(e=>ids.has(e.id)),resume}});
+        }
+        await table.put({id:'main',value:{...old,modules:[],phrases:old.phrases.filter(p=>!moved.has(p.id)),cards:Object.fromEntries(Object.entries(old.cards).filter(([id])=>!moved.has(id))),events:old.events.filter(e=>!moved.has(e.id)),resume:old.resume?.ids.some(id=>moved.has(id))?undefined:old.resume}});
+      });
+      await refreshModules();
+      const v = await db.table('state').get(stateKey);
+      if(moduleKey&&!v)throw Error('Учебная база не найдена');
+      let initial = moduleKey ? {...defaults,phrases:[]} : defaults;
       if (kern) {
         const response = await fetch(import.meta.env.BASE_URL + 'Kern-1000.json');
         if (!response.ok) throw Error('Kern-1000: HTTP ' + response.status);
@@ -244,7 +275,7 @@ export function App() {
       const a = document.createElement('a');
       const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
       a.href = url;
-      a.download = kern ? 'kern-1000-backup.json' : 'fluency-backup.json';
+      a.download = moduleKey ? encodeURIComponent(moduleKey)+'-backup.json' : kern ? 'kern-1000-backup.json' : 'fluency-backup.json';
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       M('Резервная копия без настроек ИИ сохранена');
@@ -259,13 +290,25 @@ export function App() {
         const raw=JSON.parse(text);
         if(raw && Array.isArray(raw.items)){
           const m=validateModule(raw);
-          const next={...s,modules:[...(s.modules||[]).filter(x=>x.module_id!==m.module_id),m],phrases:mergeModule(s.phrases,m)};
-          await persist(next);persisted.current=next;S(next);
+          const key='module:'+m.module_id;
+          if(key===moduleKey)await persist(s);
+          const next=await registry.transaction('rw',registry.table('state'),async()=>{
+            const table=registry.table('state');
+            const prior=(await table.get(key))?.value as Store|undefined;
+            const value={...(prior||{...defaults,phrases:[]}),modules:[m],phrases:mergeModule(prior?.phrases||[],m)};
+            await table.put({id:key,value});return value;
+          });
+          if(key===moduleKey){persisted.current=next;S(next);}
+          await refreshModules();
           M('Учебная база импортирована: '+m.module_id+' · '+m.items.length);
           return;
         }
         const v = validateBackup(raw);
-        if (v.phrases.some(p=>String(p.id).startsWith('kern-')) !== kern) throw Error('Резервная копия другой учебной базы');
+        if(v.modules?.length){
+          if(v.modules.length!==1)throw Error('Сначала восстановите старую многомодульную копию в отдельном профиле');
+          const key='module:'+v.modules[0].module_id;
+          if(key!==moduleKey)throw Error('Откройте соответствующую учебную базу для восстановления');
+        }else if(moduleKey||v.phrases.some(p=>String(p.id).startsWith('kern-'))!==kern)throw Error('Резервная копия другой учебной базы');
         S(v as unknown as Store);
         Q([]);
         I(0);
@@ -311,16 +354,18 @@ export function App() {
           </button>
         </aside>
       )}
+      {ready&&<label>Учебная база<select aria-label="Учебная база" value={moduleKey|| (kern?'kern':'main')} onChange={e=>void switchBase(e.target.value)}><option value="main">Основная база</option><option value="kern">Kern-1000</option>{moduleIds.map(k=><option key={k} value={k}>{k.slice(7)}</option>)}</select></label>}
       {!ready ? (
         <p>Загрузка локальной базы…</p>
       ) : tab === 'Сегодня' ? (
         <>
+        {moduleKey&&<section className="card"><h2>{s.modules?.[0]?.module_id||moduleKey.slice(7)} · {s.phrases.length}</h2><label>Учебный раздел<select aria-label="Учебный раздел" value={section} onChange={e=>setSection(e.target.value)}><option value="">Все разделы · {s.phrases.length}</option>{sectionFilters.map(f=><option key={f.id} value={f.id}>{f.label} · {s.phrases.filter(p=>p.collections?.includes(s.modules![0].module_id+' · '+f.label)).length}</option>)}</select></label></section>}
         {s.resume&&session[index]&&<button onClick={()=>T('Тренировка')}>Продолжить тренировку · {index+1}/{session.length}</button>}
         <TodayTab
           newUsed={newUsed}
           oldUsed={oldUsed}
           limits={s.limits}
-          total={s.phrases.length}
+          total={studyPhrases.length}
           answers={s.events.length}
           due={due.length}
           onStart={() => begin(due)}
@@ -377,8 +422,7 @@ export function App() {
         )
       ) : tab === 'База' ? (
         <>
-          <label>Учебная база<select aria-label="Учебная база" value={kern?'kern':'main'} onChange={e=>{window.location.href=import.meta.env.BASE_URL+(e.target.value==='kern'?'?base=kern':'')}}><option value="main">Основная база</option><option value="kern">Kern-1000</option></select></label>
-        <label>Импортированная база<select aria-label="Импортированная база" value={moduleSelection} onChange={e=>selectModule(e.target.value)}><option value="">Все карточки</option>{(s.modules||[]).map(m=><option key={m.module_id} value={m.module_id}>{m.module_id}</option>)}</select></label>
+
         <LibraryTab modules={s.modules||[]} cards={s.cards} events={s.events} onBulk={async items=>{const map=new Map(items.map(p=>[p.id,p]));const next={...s,phrases:s.phrases.map(p=>map.get(p.id)||p)};await persist(next);persisted.current=next;S(next)}} key={shared?.nonce||'library'} shared={shared} onSharedConsumed={()=>setShared(undefined)} phrases={visible} speak={speak} onSave={async p=>{const next={...s,phrases:s.phrases.some(x=>x.id===p.id)?s.phrases.map(x=>x.id===p.id?p:x):[...s.phrases,p]};await persist(next);persisted.current=next;S(next)}} onStudy={list=>begin(queue(list,s.cards,Math.max(0,s.limits[0]-newUsed),Math.max(0,s.limits[1]-oldUsed)))} />
         </>
       ) : tab === 'Прогресс' ? (

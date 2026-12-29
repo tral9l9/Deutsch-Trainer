@@ -398,3 +398,34 @@ test('offline verb dictionary separates senses and reveals examples on demand',a
   await page.getByText('Сверить ответ').first().click();
   await expect(page.locator('.verb-example').first()).toContainText('Hilfst du mir');
 });
+
+test('legacy module migrates and home section trains independently',async({page})=>{
+ await page.goto('/Deutsch-Trainer/');
+ const selector=page.getByRole('combobox',{name:'Учебная база'});
+ await expect(selector).toBeVisible();
+ await page.evaluate(async()=>{
+  const db=await new Promise<IDBDatabase>((resolve,reject)=>{const r=indexedDB.open('fluency-v1');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
+  try{await new Promise<void>((resolve,reject)=>{
+   const tx=db.transaction('state','readwrite'),table=tx.objectStore('state'),r=table.get('main');
+   r.onsuccess=()=>{const v=r.result.value;const items=[{id:'a',de:'Wo tut es weh?',ru:'Где болит?',register:'patient'},{id:'b',de:'Der Patient berichtet.',ru:'Пациент сообщает.',register:'professional'}];v.modules=[{module_id:'TEST',items,filters:[{id:'patient',label:'Patientensprache',match:{register:'patient'}}]}];v.phrases.push(...items.map(p=>({...p,id:'module:TEST:'+p.id,sourceId:p.id,moduleId:'TEST',rule:'',forms:'',verb:'',collections:p.id==='a'?['TEST','TEST · Patientensprache']:['TEST']})));v.events.push({id:'module:TEST:a',at:1,ok:true,rating:3});table.put({id:'main',value:v})};
+   tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);
+  })}finally{db.close()}
+ });
+ await page.reload();
+ await selector.selectOption('module:TEST');
+ await expect(page.getByRole('combobox',{name:'Учебный раздел'})).toBeVisible();
+ await page.getByRole('combobox',{name:'Учебный раздел'}).selectOption('patient');
+ await page.getByRole('button',{name:'Начать тренировку ↗'}).click();
+ await page.getByRole('button',{name:'Показать ответ',exact:true}).click();
+ await expect(page.getByText('Wo tut es weh?',{exact:true}).first()).toBeVisible();
+ await page.locator('.grade-3').click();
+ await selector.selectOption('main');
+ await expect(selector).toHaveValue('main');
+ const states=await page.evaluate(async()=>{const db=await new Promise<IDBDatabase>((resolve,reject)=>{const r=indexedDB.open('fluency-v1');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});try{return await new Promise<any[]>((resolve,reject)=>{const r=db.transaction('state').objectStore('state').getAll();r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}finally{db.close()}});
+ const main=states.find(x=>x.id==='main').value, mod=states.find(x=>x.id==='module:TEST').value;
+ expect(main.phrases.some(p=>p.moduleId==='TEST')).toBe(false);
+ expect(main.events.some(e=>e.id.startsWith('module:TEST:'))).toBe(false);
+ expect(mod.phrases).toHaveLength(2);expect(mod.events).toHaveLength(2);expect(mod.cards['module:TEST:a'].reps).toBe(1);
+ await selector.selectOption('module:TEST');
+ await expect(page.getByRole('combobox',{name:'Учебный раздел'})).toBeVisible();
+});
