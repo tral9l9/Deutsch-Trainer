@@ -12,12 +12,14 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
       - run: npm ci --ignore-scripts
       - name: Audit and compatible remediation
         run: |
           npm audit --json > audit-before.json || true
+          npm pkg set 'devDependencies.vitest=5.1.2' 'overrides.tar=^8.0.2' 'overrides.glob=^13.0.8' 'overrides.minimatch=^11.0.8'
+          npm install --package-lock-only --ignore-scripts
           npm audit fix --package-lock-only --ignore-scripts || true
           npm audit --json > audit-after.json || true
           cat audit-after.json
