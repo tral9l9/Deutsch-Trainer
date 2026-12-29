@@ -17,39 +17,98 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+      # Reuse an explicitly pinned successful Build artifact only if every
+      # deployable input matches. A genuinely changed tree gets one full build here.
+      - name: Select verified release artifact
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          echo "reuse=no" >> "$GITHUB_OUTPUT"
+          if [[ ! -f .github/pwa-release.json ]]; then exit 0; fi
+          sha=$(jq -er '.commit' .github/pwa-release.json)
+          run=$(jq -er '.run_id' .github/pwa-release.json)
+          artifact=$(jq -er '.artifact_id' .github/pwa-release.json)
+          digest=$(jq -er '.digest' .github/pwa-release.json)
+          [[ "$sha" =~ ^[0-9a-f]{40}$ && "$run" =~ ^[0-9]+$ && "$artifact" =~ ^[0-9]+$ && "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          git fetch --no-tags --depth=1 origin "$sha"
+          if git diff --quiet "$sha" HEAD -- . \
+            ':(exclude,top)PROJECT_STATE.md' ':(exclude,top)ROADMAP.md' \
+            ':(exclude,top)RESOURCE_LOG.csv' ':(exclude,top)UNIVERSAL_IMPORT_PLAN.md' \
+            ':(exclude,top).github/pwa-release.json' \
+            ':(exclude,top).github/workflows/pages.yml' ':(exclude,top).github/workflows/build.yml'; then
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" > "$RUNNER_TEMP/verified-run.json"
+            jq -e --arg sha "$sha" '.head_sha==$sha and .status=="completed" and .conclusion=="success" and .name=="Build" and .path==".github/workflows/build.yml"' "$RUNNER_TEMP/verified-run.json"
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact" > "$RUNNER_TEMP/verified-artifact.json"
+            jq -e --arg sha "$sha" --arg digest "$digest" --argjson run "$run" '.name=="deutsch-fluency" and .expired==false and .digest==$digest and .workflow_run.id==$run and .workflow_run.head_sha==$sha' "$RUNNER_TEMP/verified-artifact.json"
+            curl --fail --silent --show-error --location --retry 2 \
+              -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+              "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact/zip" \
+              --output "$RUNNER_TEMP/verified-pwa.zip"
+            echo "${digest#sha256:}  $RUNNER_TEMP/verified-pwa.zip" | sha256sum --check
+            mkdir -p dist
+            unzip -q "$RUNNER_TEMP/verified-pwa.zip" -d dist
+            test -s dist/index.html
+            test -s dist/sw.js
+            echo "reuse=yes" >> "$GITHUB_OUTPUT"
+            echo "Reused tested Build $run, artifact $artifact, source $sha"
+          else
+            echo "Deployable sources differ from the pin; a fresh complete build is required."
+          fi
       - uses: actions/setup-node@v4
+        if: steps.release.outputs.reuse != 'yes'
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
-      - run: npm test
-      - run: npm run build
+      - if: steps.release.outputs.reuse != 'yes'
+        run: npm ci
+      - if: steps.release.outputs.reuse != 'yes'
+        run: npm test
+      - if: steps.release.outputs.reuse != 'yes'
+        run: npm run build
+      - if: steps.release.outputs.reuse != 'yes'
+        run: npm audit --audit-level=low
       - uses: actions/cache@v4
+        if: steps.release.outputs.reuse != 'yes'
         with:
           path: ~/.cache/ms-playwright
           key: playwright-ubuntu24-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
-      - name: Install Chromium
-        timeout-minutes: 5
-        run: npx playwright install chromium
-      - name: Check Chromium runtime
+          restore-keys: playwright-ubuntu24-${{ runner.arch }}-
+      - name: Check existing Chromium
+        if: steps.release.outputs.reuse != 'yes'
         id: chromium
         run: |
-          if node --input-type=module -e "import { chromium } from '@playwright/test'; const b = await chromium.launch(); await b.close();"; then
+          if node --input-type=module -e "import { chromium } from '@playwright/test';const b=await chromium.launch();await b.close();"; then
+            echo "ready=yes" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Install Chromium if missing
+        if: steps.release.outputs.reuse != 'yes' && steps.chromium.outputs.ready != 'yes'
+        timeout-minutes: 5
+        run: npx playwright install chromium
+      - name: Check browser dependencies
+        if: steps.release.outputs.reuse != 'yes' && steps.chromium.outputs.ready != 'yes'
+        id: runtime
+        run: |
+          if node --input-type=module -e "import { chromium } from '@playwright/test';const b=await chromium.launch();await b.close();"; then
             echo "ready=yes" >> "$GITHUB_OUTPUT"
           fi
       - name: Install missing system dependencies
-        if: steps.chromium.outputs.ready != 'yes'
+        if: steps.release.outputs.reuse != 'yes' && steps.chromium.outputs.ready != 'yes' && steps.runtime.outputs.ready != 'yes'
         timeout-minutes: 5
         run: npx playwright install-deps chromium
-      - run: npx playwright test
-      # Only publish the specific tested preview. Keep the trainer deployable after expiry.
+      - if: steps.release.outputs.reuse != 'yes'
+        run: npx playwright test
+      # Preserve the specific tested Speech Lab preview; never silently remove the existing lab.
       - name: Check preview availability
         id: lab
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/52308615483/artifacts" \
-            --jq '.artifacts[] | select(.name=="speech-lab-preview" and .expired==false) | "available=yes"' >> "$GITHUB_OUTPUT"
+          available=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/52308615483/artifacts" \
+            --jq '.artifacts[] | select(.name=="speech-lab-preview" and .expired==false) | "yes"')
+          test "$available" = yes
+          echo "available=yes" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v4
         if: steps.lab.outputs.available == 'yes'
         with:
