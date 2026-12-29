@@ -13,6 +13,7 @@ import { fresh, review, restore, queue, Rating, type Card } from './lib/fsrs';
 import type {StudyModule} from './lib/structuredImport';
 import {applyImport,makeImportPlan,undoImport,type ImportBatch,type ImportChange} from './lib/universalImport';
 import type {ImportRequest} from './components/ImportWizard';
+import {activeResume,currentProfile,profileCards,projectProfile,saveProfileDefinition,saveTemplate,updateProfilePrefs,withResume,type ProfileData,type ProfileDraft} from './lib/cardProfiles';
 import { validateBackup, serializeBackup } from './lib/backup';
 import { AISettings } from './components/AISettings';
 import { VoiceTrainer } from './components/VoiceTrainer';
@@ -23,9 +24,10 @@ import { SettingsTab } from './tabs/SettingsTab';
 import { TrainingTab, initialMode } from './tabs/TrainingTab';
 import { Navigation, type Tab } from './components/Navigation';
 import type { Mode, AttemptDetails } from './lib/drill';
+const ProfileManager=React.lazy(()=>import('./components/ProfileManager').then(m=>({default:m.ProfileManager})));
 const ImportWizard=React.lazy(()=>import('./components/ImportWizard').then(m=>({default:m.ImportWizard})));
 export type StudyEvent = { id: string; at: number; ok: boolean; rating: number } & Partial<AttemptDetails>;
-type Store = {
+type Store = ProfileData & {
   modules?: StudyModule[];
   baseKey?:string;
   imports?:ImportBatch[];
@@ -35,7 +37,6 @@ type Store = {
   events: StudyEvent[];
   limits: number[];
   light: boolean;
-  resume?: { ids:string[]; index:number; kind:Activity|'correction'|null; correct:number };
 };
 const baseParam = new URLSearchParams(window.location.search).get('base') || 'main';
 const kern = baseParam === 'kern';
@@ -84,27 +85,70 @@ export function App() {
   const [practice, setPractice] = useState<Activity | 'correction' | null>(null);
   const [last, setLast] = useState<{ n: number; correct: number }>();
   const [practiceCorrect, setPracticeCorrect] = useState(0);
-  const history = useMemo(() => histories(s.events), [s.events]);
   const [moduleIds,setModuleIds]=useState<string[]>([]);
   const [section,setSection]=useState('');
   const [importOpen,setImportOpen]=useState(false);
-  const visible=s.phrases;
+  const [profileOpen,setProfileOpen]=useState(false);
+  const profile=currentProfile(s);
+  const classicOnly=!!profile&&!profile.languageExercises;
+  const projection=useMemo(()=>profile?projectProfile(s,profile):undefined,[profile,s.phrases,s.imports,s.modules]);
+  const visible=projection?.cards||s.phrases;
+  const viewIds=useMemo(()=>new Set(visible.map(p=>p.id)),[visible]);
+  const viewEvents=useMemo(()=>s.events.filter(e=>viewIds.has(e.id)),[s.events,viewIds]);
+  const viewCards=useMemo(()=>Object.fromEntries(Object.entries(s.cards).filter(([id])=>viewIds.has(id))),[s.cards,viewIds]);
+  const history=useMemo(()=>histories(viewEvents),[viewEvents]);
+  const currentResume=activeResume(s);
   const currentBase=moduleKey||(kern?'kern':'main');
   const sectionFilters=useMemo(()=>{
-    const native=(moduleKey?s.modules?.[0]?.filters||[]:[]).map(f=>({id:f.id,label:f.label,collection:s.modules![0].module_id+' · '+f.label}));
+    const native=(moduleKey&&!profile?s.modules?.[0]?.filters||[]:[]).map(f=>({id:f.id,label:f.label,collection:s.modules![0].module_id+' · '+f.label}));
     const names=new Set(native.map(f=>f.collection));
     for(const p of visible)for(const c of p.collections||[])if(c!==moduleKey.slice(7)&&!names.has(c)){names.add(c);native.push({id:'collection:'+c,label:c,collection:c});}
     return native;
-  },[visible,s.modules]);
+  },[visible,s.modules,profile]);
   const selectedFilter=sectionFilters.find(f=>f.id===section);
   const studyPhrases=selectedFilter?visible.filter(p=>p.collections?.includes(selectedFilter.collection)):visible;
   async function refreshModules(){const keys=await registry.table('state').toCollection().primaryKeys();setModuleIds(keys.filter((k):k is string=>typeof k==='string'&&k.startsWith('module:')));}
   async function switchBase(key:string){try{await persist(s);window.speechSynthesis?.cancel();window.location.href=import.meta.env.BASE_URL+(key==='main'?'':'?base='+encodeURIComponent(key));}catch(e){M(String(e));}}
 
   const active = studyPhrases.filter(p=>!p.archived);
-  const german = active.filter(isGerman);
+  const german = classicOnly?[]:active.filter(isGerman);
   const failed = active.filter((p) => history.get(p.id)?.at(-1)?.ok === false);
   const [speed, Speed] = useState(() => Math.max(0.7, Math.min(1.2, Number(readSpeed()) || 0.9)));
+  function restoreSession(value:Store){
+    const saved=readSession(activeResume(value),profileCards(value));
+    Q(saved?.list||[]);I(saved?.index||0);setPractice(saved?.kind||null);setPracticeCorrect(saved?.correct||0);setLast(undefined);
+  }
+  async function switchProfile(id:string){
+    if(id&&!s.profiles?.some(p=>p.id===id))throw Error('Профиль не найден');
+    const next={...s,activeProfile:id};
+    await persist(next);persisted.current=next;S(next);
+    window.speechSynthesis?.cancel();setSection('');restoreSession(next);T('Сегодня');M('');
+  }
+  async function saveProfile(draft:ProfileDraft,editing?:string){
+    await writes.current;
+    const result=await db.transaction('rw',db.table('state'),async()=>{
+      const table=db.table('state'),value=((await table.get(stateKey))?.value||s) as Store;
+      if(editing&&JSON.stringify(value.profiles?.find(p=>p.id===editing))!==JSON.stringify(s.profiles?.find(p=>p.id===editing)))throw Error('Профиль изменён; откройте его заново');
+      const saved=saveProfileDefinition(value,draft,editing,crypto.randomUUID());
+      const next:Store={...value,profiles:saved.profiles,activeProfile:saved.profile.id};
+      await table.put({id:stateKey,value:next});return {next,saved};
+    });
+    persisted.current=result.next;S(result.next);setSection('');restoreSession(result.next);T('Сегодня');
+    M('Профиль сохранён · '+result.saved.valid+' заданий'+(result.saved.invalid?', пропущено неполных '+result.saved.invalid:'')+(editing&&result.saved.newIdentity?' · прежний профиль сохранён':''));
+  }
+  async function saveLibrary(items:Phrase[],bulk=false){
+    let next:Store;
+    if(profile){
+      const updated=updateProfilePrefs(s,profile,items);
+      next={...s,profiles:s.profiles!.map(p=>p.id===profile.id?updated:p)};
+    }else{
+      const changed=new Map(items.map(p=>[p.id,p]));
+      const phrases=s.phrases.map(p=>changed.get(p.id)||p);
+      if(!bulk){const ids=new Set(s.phrases.map(p=>p.id));phrases.push(...items.filter(p=>!ids.has(p.id)));}
+      next={...s,phrases};
+    }
+    await persist(next);persisted.current=next;S(next);
+  }
   useEffect(() => {
     let alive = true;
     async function openBase() {
@@ -141,16 +185,8 @@ export function App() {
     openBase()
       .then(({v, initial}) => {
         if (!alive) return;
-        if (v)
-          S({
-            ...v.value,
-            phrases: [
-              ...new Map<string,Phrase>([...initial.phrases,...v.value.phrases].map((p:Phrase)=>[p.id,p])).values(),
-            ],
-          });
-        else S(initial);
-        const saved=readSession(v?.value?.resume, v?.value?.phrases || initial.phrases);
-        if(saved){Q(saved.list);I(saved.index);setPractice(saved.kind);setPracticeCorrect(saved.correct);}
+        const loaded:Store=v?{...v.value,phrases:[...new Map<string,Phrase>([...initial.phrases,...v.value.phrases].map((p:Phrase)=>[p.id,p])).values()]}:initial;
+        S(loaded);restoreSession(loaded);
         R(true);
       })
       .catch(() => {
@@ -174,7 +210,7 @@ export function App() {
     let n = 0,
       o = 0;
     const day = new Date().toDateString();
-    for (const e of s.events) {
+    for (const e of viewEvents) {
       if (e.practice) continue;
       const first = !seen.has(e.id);
       seen.add(e.id);
@@ -184,10 +220,10 @@ export function App() {
       }
     }
     return { newUsed: n, oldUsed: o };
-  }, [s.events]);
+  }, [viewEvents]);
   const due = queue(
     active,
-    s.cards,
+    viewCards,
     Math.max(0, s.limits[0] - newUsed),
     Math.max(0, s.limits[1] - oldUsed),
   );
@@ -200,7 +236,7 @@ export function App() {
       );
       return;
     }
-    S(v=>({...v,resume:{ids:list.map(p=>p.id),index:0,kind,correct:0}}));
+    S(v=>withResume(v,{ids:list.map(p=>p.id),index:0,kind,correct:0}));
     setPractice(kind);
     setLast(undefined);
     setPracticeCorrect(0);
@@ -217,8 +253,7 @@ export function App() {
     const ok = details.errors === 0,
       correct = practiceCorrect + Number(ok);
     S((v) => ({
-      ...v,
-      resume: session[index+1]?{ids:session.map(p=>p.id),index:index+1,kind:practice,correct}:undefined,
+      ...withResume(v,session[index+1]?{ids:session.map(p=>p.id),index:index+1,kind:practice,correct}:undefined),
       events: [
         ...v.events,
         { ...details, practice: true, id: p.id, at: Date.now(), ok, rating: !ok ? 1 : details.hints ? 2 : 3 },
@@ -256,8 +291,7 @@ export function App() {
     if (!p) return;
     window.scrollTo(0, 0);
     S((v) => ({
-      ...v,
-      resume: session[index+1]?{ids:session.map(p=>p.id),index:index+1,kind:practice,correct:0}:undefined,
+      ...withResume(v,session[index+1]?{ids:session.map(p=>p.id),index:index+1,kind:practice,correct:0}:undefined),
       cards: { ...v.cards, [p.id]: review(v.cards[p.id] ? restore(v.cards[p.id]) : fresh(), g) },
       events: [
         ...v.events,
@@ -268,6 +302,7 @@ export function App() {
     else T('Сегодня');
   }
   function add(cards: Chunk[], destination: 'now'|'end'|'library' = 'end') {
+    if(profile)return 0;
     const seen = new Set(s.phrases.map(p=>normalize(p.de.replace('|',' '))));
     const ids = new Set(s.phrases.map(p=>p.id));
     const added = cards.filter(c=>{
@@ -277,7 +312,7 @@ export function App() {
     }).map(c=>({...c,verb:c.tag,forms:''}));
     if(!added.length) return 0;
     const next = destination==='now' ? [...session.slice(0,index),...added,...session.slice(index)] : [...session,...added];
-    S(v=>({...v,phrases:[...v.phrases,...added],resume:destination==='library'?v.resume:{ids:next.map(p=>p.id),index,kind:practice,correct:practiceCorrect}}));
+    S(v=>({...withResume(v,destination==='library'?activeResume(v):{ids:next.map(p=>p.id),index,kind:practice,correct:practiceCorrect}),phrases:[...v.phrases,...added]}));
     if(destination!=='library') Q(next);
     return added.length;
   }
@@ -329,10 +364,10 @@ export function App() {
         const plan=makeImportPlan(r.doc,r.mapping,value.phrases,r.policy,r.section,r.plan.batch.id,r.plan.batch.createdAt);
         if(JSON.stringify(plan.changes)!==JSON.stringify(r.plan.changes)||JSON.stringify(plan.batch.links)!==JSON.stringify(r.plan.batch.links))throw Error('База изменилась после предпросмотра; проверьте импорт заново');
         if(!plan.batch.links.length)throw Error('Нет пригодных записей');
-        const next:Store={...value,baseKey:target,phrases:applyImport(value.phrases,plan),imports:[...(value.imports||[]),plan.batch],lastImport:{batchId:plan.batch.id,changes:plan.changes}};
+        const next:Store={...value,baseKey:target,phrases:applyImport(value.phrases,plan),imports:[...(value.imports||[]),plan.batch],lastImport:{batchId:plan.batch.id,changes:plan.changes},...(r.saveTemplate?{templates:saveTemplate(value.templates,{format:r.doc.format,fields:r.doc.fields,mapping:r.mapping})}:{})};
         await table.put({id:t.key,value:next});return next;
       });
-      if(target===currentBase){persisted.current=next;S(next);}
+      if(target===currentBase){persisted.current=next;S(next);restoreSession(next);}
       await refreshModules();M('Импорт завершён: '+r.plan.added+' новых, '+r.plan.updated+' обновлённых, '+r.plan.invalid+' некорректных записей');
     }finally{if(t.targetDb!==db&&t.targetDb!==registry)t.targetDb.close();}
   }
@@ -344,11 +379,16 @@ export function App() {
       const next=await db.transaction('rw',db.table('state'),async()=>{
         const table=db.table('state'),value=(await table.get(stateKey))?.value as Store;
         const last=value?.lastImport;if(!last||last.batchId!==s.lastImport?.batchId)throw Error('Импорт изменён');
-        const protectedIds=new Set([...Object.keys(value.cards),...value.events.map(e=>e.id),...(value.resume?.ids||[])]);
+        if(value.profiles?.some(p=>p.source==='batch:'+last.batchId))throw Error('Исходные данные используются учебным профилем; отмена импорта небезопасна');
+        const protectedIds=new Set([...Object.keys(value.cards),...value.events.map(e=>e.id),...(value.resume?.ids||[]),...Object.values(value.profileResumes||{}).flatMap(q=>q.ids)]);
+        for(const p of value.profiles||[])if(p.source==='base'){
+          const prefix='profile:'+p.id+':';
+          for(const id of [...protectedIds,...Object.keys(p.prefs||{})])if(id.startsWith(prefix))protectedIds.add(id.slice(prefix.length));
+        }
         const out={...value,phrases:undoImport(value.phrases,last.changes,protectedIds),imports:(value.imports||[]).filter(b=>b.id!==last.batchId),lastImport:undefined};
         await table.put({id:stateKey,value:out});return out;
       });
-      persisted.current=next;S(next);M('Последний импорт отменён');
+      persisted.current=next;S(next);restoreSession(next);M('Последний импорт отменён');
     }catch(e){M(String(e));}
   }
   async function load(file: File) {
@@ -367,7 +407,7 @@ export function App() {
         await refreshModules();M('Самостоятельная база восстановлена');return;
       }
       if(!window.confirm('Заменить текущую базу и её прогресс данными резервной копии?'))return;
-      const next=v as unknown as Store;await persist(next);persisted.current=next;S(next);Q([]);I(0);M('Резервная копия восстановлена');
+      const next=v as unknown as Store;await persist(next);persisted.current=next;S(next);setSection('');restoreSession(next);M('Резервная копия восстановлена');
     } catch (e) {M(String(e));}
   }
   return (
@@ -402,18 +442,21 @@ export function App() {
         </aside>
       )}
       {ready&&<label>Учебная база<select aria-label="Учебная база" value={moduleKey|| (kern?'kern':'main')} onChange={e=>void switchBase(e.target.value)}><option value="main">Основная база</option><option value="kern">Kern-1000</option>{moduleIds.map(k=><option key={k} value={k}>{k.slice(7)}</option>)}</select></label>}
+      {ready&&!!s.profiles?.length&&<label>Учебный профиль<select aria-label="Учебный профиль" value={profile?.id||''} onChange={e=>void switchProfile(e.target.value).catch(err=>M(String(err)))}><option value="">Основной профиль</option>{s.profiles.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
       {!ready ? (
         <p>Загрузка локальной базы…</p>
       ) : tab === 'Сегодня' ? (
         <>
-        {(moduleKey||sectionFilters.length>0)&&<section className="card"><h2>{s.modules?.[0]?.module_id||(moduleKey?moduleKey.slice(7):kern?'Kern-1000':'Основная база')} · {s.phrases.length}</h2><label>Учебный раздел<select aria-label="Учебный раздел" value={section} onChange={e=>setSection(e.target.value)}><option value="">Все разделы · {s.phrases.length}</option>{sectionFilters.map(f=><option key={f.id} value={f.id}>{f.label} · {s.phrases.filter(p=>p.collections?.includes(f.collection)).length}</option>)}</select></label></section>}
-        {s.resume&&session[index]&&<button onClick={()=>T('Тренировка')}>Продолжить тренировку · {index+1}/{session.length}</button>}
+        {(moduleKey||sectionFilters.length>0)&&<section className="card"><h2>{s.modules?.[0]?.module_id||(moduleKey?moduleKey.slice(7):kern?'Kern-1000':'Основная база')} · {visible.length}</h2><label>Учебный раздел<select aria-label="Учебный раздел" value={section} onChange={e=>setSection(e.target.value)}><option value="">Все разделы · {visible.length}</option>{sectionFilters.map(f=><option key={f.id} value={f.id}>{f.label} · {visible.filter(p=>p.collections?.includes(f.collection)).length}</option>)}</select></label></section>}
+        {currentResume&&session[index]&&<button onClick={()=>T('Тренировка')}>Продолжить тренировку · {index+1}/{session.length}</button>}
         <TodayTab
+          key={profile?.id||'base'}
+          classicOnly={classicOnly}
           newUsed={newUsed}
           oldUsed={oldUsed}
           limits={s.limits}
           total={studyPhrases.length}
-          answers={s.events.length}
+          answers={viewEvents.length}
           due={due.length}
           onStart={() => begin(due)}
           last={last}
@@ -424,8 +467,8 @@ export function App() {
           onFree={() => T('Голос')}
           onPractice={(kind) => {
             const list =
-              kind === 'repair' ? weakItems(german, s.events, s.cards).map((x) => x.p) : german;
-            begin(practiceList(list, s.events, kind, s.cards), kind);
+              kind === 'repair' ? weakItems(german, viewEvents, viewCards).map((x) => x.p) : german;
+            begin(practiceList(list, viewEvents, kind, viewCards), kind);
           }}
         />
         </>
@@ -441,7 +484,7 @@ export function App() {
             </div>
             <Practice
               key={session[index].id}
-              previous={index ? s.events.at(-1)?.activity : undefined}
+              previous={index ? viewEvents.at(-1)?.activity : undefined}
               phrase={session[index]}
               history={history.get(session[index].id) || []}
               kind={practice}
@@ -454,6 +497,8 @@ export function App() {
           </>
         ) : (
           <TrainingTab
+            classicOnly={classicOnly}
+            fixedDirection={!!profile}
             mode={mode}
             correction={practice === 'correction' ? practiceResult : undefined}
             phrase={session[index]}
@@ -461,32 +506,33 @@ export function App() {
             index={index}
             total={session.length}
             progress={s.cards[session[index].id]}
-            events={s.events}
+            events={viewEvents}
             speak={speak}
             onRate={rate}
-            onAdd={add}
+            onAdd={profile?undefined:add}
           />
         )
       ) : tab === 'База' ? (
         <>
 
-        <LibraryTab imports={s.imports||[]} modules={s.modules||[]} cards={s.cards} events={s.events} onBulk={async items=>{const map=new Map(items.map(p=>[p.id,p]));const next={...s,phrases:s.phrases.map(p=>map.get(p.id)||p)};await persist(next);persisted.current=next;S(next)}} key={shared?.nonce||'library'} shared={shared} onSharedConsumed={()=>setShared(undefined)} phrases={visible} speak={speak} onSave={async p=>{const next={...s,phrases:s.phrases.some(x=>x.id===p.id)?s.phrases.map(x=>x.id===p.id?p:x):[...s.phrases,p]};await persist(next);persisted.current=next;S(next)}} onStudy={list=>begin(queue(list,s.cards,Math.max(0,s.limits[0]-newUsed),Math.max(0,s.limits[1]-oldUsed)))} />
+        <LibraryTab imports={profile?[]:s.imports||[]} modules={s.modules||[]} derived={!!profile} sourceRows={projection?.sourceRows} sourceLookup={projection?.lookup} cards={viewCards} events={viewEvents} onBulk={items=>saveLibrary(items,true)} key={(profile?.id||'base')+':'+(shared?.nonce||'library')} shared={profile?undefined:shared} onSharedConsumed={()=>setShared(undefined)} phrases={visible} speak={speak} onSave={p=>saveLibrary([p])} onStudy={list=>begin(queue(list,viewCards,Math.max(0,s.limits[0]-newUsed),Math.max(0,s.limits[1]-oldUsed)))} />
         </>
       ) : tab === 'Прогресс' ? (
         <ProgressTab
-          cards={s.cards}
-          phrases={s.phrases}
-          onPractice={(list) => begin(list.filter(p=>!p.archived&&isGerman(p)), 'repair')}
-          events={s.events}
-          learned={Object.keys(s.cards).length}
-          total={s.phrases.length}
+          generic={classicOnly}
+          cards={viewCards}
+          phrases={visible}
+          onPractice={(list) => begin(list.filter(p=>!p.archived&&(classicOnly||isGerman(p))), classicOnly?'correction':'repair')}
+          events={viewEvents}
+          learned={Object.keys(viewCards).length}
+          total={visible.length}
         />
       ) : tab === 'Голос' ? (
-        <VoiceTrainer phrases={german} />
+        classicOnly?<p>Для разговорной практики выберите основной или языковой профиль.</p>:<VoiceTrainer phrases={german} />
       ) : tab === 'Настройки ИИ' ? (
         <AISettings />
       ) : (
-        importOpen?<React.Suspense fallback={<p>Загрузка мастера импорта…</p>}><ImportWizard current={currentBase} targets={[{key:'main',label:'Основная база'},{key:'kern',label:'Kern-1000'},...moduleIds.map(key=>({key,label:key.slice(7)}))]} onReadTarget={readImportTarget} onCommit={commitImport} onClose={()=>setImportOpen(false)}/></React.Suspense>:<SettingsTab
+        profileOpen?<React.Suspense fallback={<p>Загрузка профилей…</p>}><ProfileManager data={s} onSave={saveProfile} onSelect={switchProfile} onClose={()=>setProfileOpen(false)}/></React.Suspense>:importOpen?<React.Suspense fallback={<p>Загрузка мастера импорта…</p>}><ImportWizard current={currentBase} templates={s.templates} targets={[{key:'main',label:'Основная база'},{key:'kern',label:'Kern-1000'},...moduleIds.map(key=>({key,label:key.slice(7)}))]} onReadTarget={readImportTarget} onCommit={commitImport} onClose={()=>setImportOpen(false)}/></React.Suspense>:<SettingsTab
           speed={speed}
           limits={s.limits}
           onSpeed={(n) => {
@@ -497,7 +543,8 @@ export function App() {
           onSpeak={() => speak('Kannst du mir kurz helfen?')}
           onExport={exportData}
           onImport={load}
-          onImportWizard={()=>setImportOpen(true)}
+          onProfiles={()=>{setImportOpen(false);setProfileOpen(true)}}
+          onImportWizard={()=>{setProfileOpen(false);setImportOpen(true)}}
           onUndo={s.lastImport?()=>void cancelImport():undefined}
         />
       )}

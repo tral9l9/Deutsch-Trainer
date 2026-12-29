@@ -14,7 +14,9 @@ export function ProgressTab({
   phrases,
   onPractice,
   cards,
+  generic=false,
 }: {
+  generic?:boolean;
   cards: Record<string, Card>;
   events: StudyEvent[];
   learned: number;
@@ -59,12 +61,12 @@ export function ProgressTab({
           </p>
         )}
       </section>
-      <section>
+      {!generic&&<><section>
         <h2>Автоматизм письма</h2>
         <p>{timing.independent} из {timing.total} · верно с первой попытки без подсказок в отведённое время</p>
         <small>Последние 20 заданий «На скорость». Скорость речи не измеряется.</small>
       </section>
-      <section><h2>Навыки по типам заданий</h2>{Object.entries(skillProfile(events)).map(([k,v])=><div key={k} className="construction-stat"><strong>{skillLabels[k as Skill]}</strong><p>{v.attempts? v.correct+' / '+v.attempts+' без ошибок':'Нет наблюдений'}</p>{v.knownHints>0&&<small>Без ошибок и подсказок: {v.independent} / {v.knownHints}</small>}{v.attempts>0&&v.attempts<5&&<small> · мало данных</small>}</div>)}<small>Результаты конкретных заданий, не оценка CEFR. Для устных ответов проверяется распознанный текст. Произношение не оценивается.</small></section>
+      <section><h2>Навыки по типам заданий</h2>{Object.entries(skillProfile(events)).map(([k,v])=><div key={k} className="construction-stat"><strong>{skillLabels[k as Skill]}</strong><p>{v.attempts? v.correct+' / '+v.attempts+' без ошибок':'Нет наблюдений'}</p>{v.knownHints>0&&<small>Без ошибок и подсказок: {v.independent} / {v.knownHints}</small>}{v.attempts>0&&v.attempts<5&&<small> · мало данных</small>}</div>)}<small>Результаты конкретных заданий, не оценка CEFR. Для устных ответов проверяется распознанный текст. Произношение не оценивается.</small></section></>}
       <section>
         <h2>Что закрепить</h2>
         {weak.length ? (

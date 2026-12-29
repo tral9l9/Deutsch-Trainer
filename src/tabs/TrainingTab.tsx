@@ -34,6 +34,8 @@ export function initialMode(): Mode {
 type Rate = (g: Grade, errors: number, details?: AttemptDetails) => void;
 export function TrainingTab(p: {
   correction?: (d: AttemptDetails) => void;
+  classicOnly?:boolean;
+  fixedDirection?:boolean;
   mode: Mode;
   phrase: Phrase;
   phrases: Phrase[];
@@ -43,10 +45,10 @@ export function TrainingTab(p: {
   events: StudyEvent[];
   speak: (s: string, lang?:string) => void;
   onRate: Rate;
-  onAdd: (c: Chunk[], destination: 'now'|'end'|'library') => number;
+  onAdd?: (c: Chunk[], destination: 'now'|'end'|'library') => number;
 }) {
-  const card = useMemo(() => toChunk(p.phrase), [p.phrase]),
-    deck = useMemo(() => p.phrases.map(toChunk).filter((x): x is Chunk => x !== null), [p.phrases]);
+  const card = useMemo(() => p.classicOnly?null:toChunk(p.phrase), [p.phrase,p.classicOnly]),
+    deck = useMemo(() => p.classicOnly?[]:p.phrases.map(toChunk).filter((x): x is Chunk => x !== null), [p.phrases,p.classicOnly]);
   const history = p.events.filter((e) => e.id === p.phrase.id);
   const stats = profile(history);
   return (
@@ -75,6 +77,8 @@ export function TrainingTab(p: {
         <LegacyDrill
           key={'drill:' + p.phrase.id}
           phrase={p.phrase}
+          fixedDirection={p.fixedDirection}
+          classicOnly={p.classicOnly}
           correction={p.correction}
           progress={p.progress}
           speak={p.speak}
@@ -146,7 +150,11 @@ function LegacyDrill({
   onRate,
   progress,
   correction,
+  fixedDirection,
+  classicOnly,
 }: {
+  fixedDirection?:boolean;
+  classicOnly?:boolean;
   correction?: (d: AttemptDetails) => void;
   phrase: Phrase;
   speak: (s: string, lang?:string) => void;
@@ -158,14 +166,14 @@ function LegacyDrill({
     [reverse,Rev]=useState(false);
   return (
     <section>
-      <div className="tool-row"><button aria-pressed={!reverse} disabled={show} onClick={()=>Rev(false)}>RU → язык</button><button aria-pressed={reverse} disabled={show} onClick={()=>Rev(true)}>Язык → RU</button></div>
+      {!fixedDirection&&<div className="tool-row"><button aria-pressed={!reverse} disabled={show} onClick={()=>Rev(false)}>RU → язык</button><button aria-pressed={reverse} disabled={show} onClick={()=>Rev(true)}>Язык → RU</button></div>}
       <h2>{(reverse?phrase.de:phrase.ru).replace('|',' ')}</h2>
       {show ? (
         <>
           <p>{(reverse?phrase.ru:phrase.de).replace('|',' ')}</p>{phrase.forms&&<small>{phrase.forms}</small>}{phrase.rule&&<p>{phrase.rule}</p>}{phrase.exampleDe&&<p>{phrase.exampleDe}<br/><small>{phrase.exampleRu}</small></p>}
           <div className="tool-row">
             <button onClick={() => speak(phrase.de.replace('|',' '),phrase.language)}>Прослушать</button>
-            <button onClick={() => SH((x) => !x)}>Shadowing</button>
+            {!classicOnly&&<button onClick={() => SH((x) => !x)}>Shadowing</button>}
           </div>
           {shadow && <Shadowing text={phrase.de.replace('|',' ')} speak={s=>speak(s,phrase.language)} />}
           {correction ? (
@@ -192,7 +200,7 @@ function LegacyDrill({
       ) : (
         <button onClick={() => S(true)}>Показать ответ</button>
       )}
-      <small>Карточка без разделителя: режим самостоятельного воспроизведения.</small>
+      <small>{classicOnly?'Задание профиля: самостоятельное воспроизведение.':'Карточка без разделителя: режим самостоятельного воспроизведения.'}</small>
     </section>
   );
 }

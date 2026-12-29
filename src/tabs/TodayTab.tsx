@@ -26,6 +26,7 @@ const plural = (n: number) =>
       ? 'ответа'
       : 'ответов';
 export function TodayTab(p: {
+  classicOnly?:boolean;
   newUsed: number;
   oldUsed: number;
   limits: number[];
@@ -39,7 +40,8 @@ export function TodayTab(p: {
   weak: number;
   last?: { n: number; correct: number };
 }) {
-  const [kind, pick] = useState<Selection>('plan');
+  const [selected, pick] = useState<Selection>('plan');
+  const kind=p.classicOnly?'plan':selected;
   const done = p.newUsed + p.oldUsed,
     percent = done + p.due ? (100 * done) / (done + p.due) : 0;
   return (
@@ -81,7 +83,7 @@ export function TodayTab(p: {
         </div>
       </section>
       <div className="picker">
-        <label htmlFor="activity">Формат занятия</label>
+        {!p.classicOnly&&<><label htmlFor="activity">Формат занятия</label>
         <select id="activity" value={kind} onChange={(e) => pick(e.target.value as Selection)}>
           <option value="plan">По плану FSRS</option>
           <optgroup label="Практика без изменения FSRS">
@@ -100,7 +102,8 @@ export function TodayTab(p: {
             </button>
           ))}
         </div>
-        <p>{descriptions[kind]}</p>
+        </>}
+        <p>{p.classicOnly?'Вопрос–ответ. Языковые упражнения доступны в основном или языковом профиле.':descriptions[kind]}</p>
         <button
           className="primary start"
           aria-label={

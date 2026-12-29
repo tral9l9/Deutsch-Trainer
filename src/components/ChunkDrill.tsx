@@ -31,7 +31,7 @@ export function ChunkDrill({
   progress?: Card;
   onRate: (grade: Grade, errors: number, details?: AttemptDetails) => void;
   speak: (text: string) => void;
-  onAdd: (cards: Chunk[], destination: 'now'|'end'|'library') => number;
+  onAdd?: (cards: Chunk[], destination: 'now'|'end'|'library') => number;
   mode: Mode;
 }) {
   function exercise(m: Mode) {
@@ -296,9 +296,9 @@ export function ChunkDrill({
             </button>
           )}
         </div>
-        <button disabled={aiBusy} onClick={() => generated.length ? setSheet(true) : ai('generate')}>
+        {onAdd&&<button disabled={aiBusy} onClick={() => generated.length ? setSheet(true) : ai('generate')}>
           {generated.length ? 'Показать полученные примеры' : 'Сгенерировать ещё 6 примеров (ИИ)'}
-        </button>
+        </button>}
         {errors > 0 && (
           <button disabled={aiBusy} onClick={() => ai('explain')}>
             Объяснить ошибку
@@ -306,7 +306,7 @@ export function ChunkDrill({
         )}
         {shadow && <Shadowing text={full} speak={speak} />}
       </details>
-      {sheet && (
+      {onAdd&&sheet && (
         <dialog aria-label="Новые примеры ИИ" ref={el => { if(el && !el.open) el.showModal(); }}
           onCancel={() => setSheet(false)} onClose={() => setSheet(false)}
           style={{position:'fixed', inset:'auto 0 0', margin:'0 auto', width:'min(100%, 640px)', maxWidth:'100%', maxHeight:'85dvh', overflow:'auto', boxSizing:'border-box', borderRadius:'20px 20px 0 0', padding:'16px', background:'Canvas', color:'CanvasText'}}>
