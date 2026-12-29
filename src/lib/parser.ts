@@ -1,4 +1,4 @@
-export type Phrase={id:string,de:string,ru:string,rule:string,forms:string,verb:string;tag?:string;collections?:string[];priority?:boolean;distractors?:string[];favorite?:boolean;archived?:boolean;language?:string;exampleDe?:string;exampleRu?:string};
+export type Phrase={id:string,de:string,ru:string,rule:string,forms:string,verb:string;tag?:string;collections?:string[];priority?:boolean;distractors?:string[];favorite?:boolean;archived?:boolean;language?:string;exampleDe?:string;exampleRu?:string;moduleId?:string;sourceId?:string};
 export const words=(s:string)=>s.match(/[\p{L}\p{N}]+(?:[-’'][\p{L}]+)*/gu)||[];
 export const normalize=(s:string)=>words(s.toLocaleLowerCase('de')).join(' ');
 export function parse(text:string):Phrase[]{return text.trim().split(/\r?\n/).filter(Boolean).map((line,i)=>{const [de,ru,rule='',forms='',verb='']=line.split(line.includes('\t')?'\t':';').map(x=>x.trim());if(!de||!ru)throw Error('Строка '+(i+1)+': нужны DE и RU');return {id:'import:'+normalize(de)+':'+ru,de,ru,rule,forms,verb}})}

@@ -1,0 +1,35 @@
+name: Apply verified dependency lock
+on:
+  push:
+    branches: [feature/structured-import]
+    paths: ['.github/workflows/apply-security-lock.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Restore tested dependency files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 52588275317 --name dependency-remediation --dir "$RUNNER_TEMP/verified"
+          cp "$RUNNER_TEMP/verified/package.json" "$RUNNER_TEMP/verified/package-lock.json" .
+          npm ci --ignore-scripts
+          npm audit --audit-level=low
+          npm ci
+          npm test
+          npm run build
+      - name: Commit verified lock
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Persist verified security dependency upgrades"
+          git push origin HEAD:feature/structured-import

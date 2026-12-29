@@ -1,0 +1,6 @@
+import {describe,it,expect} from 'vitest';
+import {validateModule,mergeModule,matches} from './structuredImport';
+describe('structured import',()=>{const m=validateModule({module_id:'PF',items:[{id:'a',de:'Hallo',ru:'Привет',tags:['x'],group_id:'g',competency_ids:['c']}],filters:[{id:'x',label:'X',match:{tags_contains:'x'}}]});it('preserves metadata and filters',()=>{expect(m.items[0].competency_ids).toEqual(['c']);expect(matches(m.items[0],m.filters![0])).toBe(true);expect(mergeModule([],m)[0].collections).toEqual(['PF','PF · X']);});it('repeat import keeps identity and favorites',()=>{const p=mergeModule([],m);p[0].favorite=true;expect(mergeModule(p,m)).toEqual(p)});it('rejects duplicate ids',()=>expect(()=>validateModule({...m,items:[m.items[0],m.items[0]]})).toThrow());});
+
+import {validateBackup} from './backup';
+it('roundtrips module metadata and card history',()=>{const m=validateModule({module_id:'PF',items:[{id:'a',de:'Hallo',ru:'Привет',group_id:'g',competency_ids:['c']} ]});const phrases=mergeModule([],m);const events=[{id:phrases[0].id,at:1,ok:true,rating:3}];const v=validateBackup(JSON.parse(JSON.stringify({modules:[m],phrases,events,cards:{},limits:[10,100],light:false})));expect(v.modules).toEqual([m]);expect(v.events).toEqual(events);expect(v.phrases[0].sourceId).toBe('a');});
