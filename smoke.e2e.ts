@@ -429,3 +429,81 @@ test('legacy module migrates and home section trains independently',async({page}
  await selector.selectOption('module:TEST');
  await expect(page.getByRole('combobox',{name:'Учебный раздел'})).toBeVisible();
 });
+
+test('universal import previews, creates a base, preserves source fields and safely undoes',async({page})=>{
+ await page.setViewportSize({width:360,height:800});
+ await page.goto('/Deutsch-Trainer/');
+ const selector=page.getByRole('combobox',{name:'Учебная база'});
+ await expect(selector).toBeVisible();
+ const settings=async()=>{await page.getByRole('button',{name:'Открыть меню'}).click();await page.getByRole('button',{name:'Настройки',exact:true}).click();};
+ await settings();await page.getByRole('button',{name:'Импорт учебной базы'}).click();
+ await page.getByLabel('Файл учебной базы').setInputFiles({name:'Test.csv',mimeType:'text/csv',buffer:Buffer.from('de,ru,grammar,family\nhelfen,помогать,Dativ,F1\ngehen,идти,,F2')});
+ await expect(page.getByText('Предпросмотр карточки')).toBeVisible();
+ await expect(page.getByText('помогать',{exact:true}).last()).toBeVisible();
+ await page.getByRole('button',{name:'Далее: место импорта'}).click();
+ await page.getByLabel('Название новой базы').fill('Universal test');
+ await page.getByLabel('Подраздел импорта').fill('Verben');
+ // No database is created before confirmation.
+ await expect(selector.locator('option[value="module:Universal test"]')).toHaveCount(0);
+ await page.getByRole('button',{name:'Подтвердить импорт'}).click();
+ await expect(selector.locator('option[value="module:Universal test"]')).toHaveCount(1);
+ await selector.selectOption('module:Universal test');
+ await expect(page.getByLabel('Учебный раздел')).toContainText('Verben');
+ await page.getByRole('button',{name:'Открыть меню'}).click();await page.getByRole('button',{name:'База',exact:true}).click();
+ await page.getByText('Исходные поля импорта').first().click();await expect(page.getByText(/"family": "F1"/)).toBeVisible();
+ await settings();page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Отменить последний импорт'}).click();
+ await expect(page.getByRole('status')).toContainText('Последний импорт отменён');
+ await selector.selectOption('main');await expect(selector).toHaveValue('main');await expect(page.locator('.summary-line')).toContainText('108');
+ await selector.selectOption('module:Universal test');await expect(page.locator('.summary-line')).toContainText('0 выражений');
+});
+
+test('classic Anki APKG is analyzed by local worker',async({page})=>{
+ const {default:initSqlJs}=await import('sql.js');const {zipSync}=await import('fflate');
+ const SQL=await initSqlJs();const db=new SQL.Database();
+ db.run('CREATE TABLE col(models TEXT,decks TEXT);CREATE TABLE notes(id INTEGER,guid TEXT,mid INTEGER,tags TEXT,flds TEXT);CREATE TABLE cards(id INTEGER,nid INTEGER,did INTEGER);');
+ db.run('INSERT INTO col VALUES (?,?)',[JSON.stringify({'1':{flds:[{name:'Front'},{name:'Back'}]}}),JSON.stringify({'1':{name:'Deutsch'}})]);
+ db.run('INSERT INTO notes VALUES(1,\'A\',1,\' x \',?)',['помогать\x1f<b>helfen</b>']);db.run('INSERT INTO cards VALUES(1,1,1)');
+ const buffer=Buffer.from(zipSync({'collection.anki2':db.export()}));db.close();
+ await page.goto('/Deutsch-Trainer/');await expect(page.getByRole('combobox',{name:'Учебная база'})).toBeVisible();
+ await page.evaluate(async()=>{await navigator.serviceWorker.ready;});
+ await expect.poll(()=>page.evaluate(()=>Boolean(navigator.serviceWorker.controller))).toBe(true);
+ const openImport=async()=>{await page.getByRole('button',{name:'Открыть меню'}).click();await page.getByRole('button',{name:'Настройки',exact:true}).click();await page.getByRole('button',{name:'Импорт учебной базы'}).click();};
+ await openImport();
+ await page.getByLabel('Файл учебной базы').setInputFiles({name:'test.apkg',mimeType:'application/octet-stream',buffer});
+ await expect(page.getByText('Предпросмотр карточки')).toBeVisible({timeout:30000});
+ await expect(page.getByText('helfen',{exact:true}).last()).toBeVisible();
+ await page.getByRole('button',{name:'Далее: место импорта'}).click();
+ await page.getByRole('button',{name:'Подтвердить импорт'}).click();
+ await expect(page.getByRole('combobox',{name:'Учебная база'}).locator('option[value="module:test"]')).toHaveCount(1);
+ await page.context().setOffline(true);await page.reload();
+ await expect(page.getByRole('combobox',{name:'Учебная база'})).toBeVisible();await openImport();
+ await page.getByLabel('Файл учебной базы').setInputFiles({name:'offline.apkg',mimeType:'application/octet-stream',buffer});
+ await expect(page.getByText('Предпросмотр карточки')).toBeVisible({timeout:30000});
+ await expect(page.getByText('helfen',{exact:true}).last()).toBeVisible();
+});
+
+test('import update and undo preserve existing FSRS card and history',async({page})=>{
+ await page.goto('/Deutsch-Trainer/');await expect(page.getByRole('combobox',{name:'Учебная база'})).toBeVisible();
+ await page.getByRole('button',{name:'Начать тренировку ↗'}).click();
+ await page.getByRole('button',{name:'Клавиатура',exact:true}).click();
+ await page.getByLabel('Введи немецкую фразу').fill('gleich da.');
+ await page.getByRole('button',{name:'Проверить',exact:true}).click();
+ // Use the ordinary finished answer and FSRS rating.
+ await expect(page.locator('.grade-3')).toBeVisible();await page.locator('.grade-3').click();
+ const saved=()=>page.evaluate(async()=>{
+  const db=await new Promise<IDBDatabase>((resolve,reject)=>{const r=indexedDB.open('fluency-v1');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
+  try{return await new Promise<any>((resolve,reject)=>{const r=db.transaction('state').objectStore('state').get('main');r.onsuccess=()=>resolve(r.result.value);r.onerror=()=>reject(r.error)})}finally{db.close()}
+ });
+ await expect.poll(async()=> (await saved()).events.length).toBe(1);
+ const before=await saved();
+ await page.getByRole('button',{name:'Открыть меню'}).click();await page.getByRole('button',{name:'Настройки',exact:true}).click();await page.getByRole('button',{name:'Импорт учебной базы'}).click();
+ await page.getByLabel('Файл учебной базы').setInputFiles({name:'update.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify([{de:before.phrases[0].de,ru:before.phrases[0].ru,rule:'Updated imported rule'}]))});
+ await page.getByRole('button',{name:'Далее: место импорта'}).click();
+ await page.getByLabel('Место импорта').selectOption('main');await page.getByLabel('Дубликаты импорта').selectOption('update');
+ await page.getByRole('button',{name:'Подтвердить импорт'}).click();
+ await expect.poll(async()=> (await saved()).phrases[0].rule).toBe('Updated imported rule');
+ const after=await saved();expect(after.cards).toEqual(before.cards);expect(after.events).toEqual(before.events);expect(after.phrases.length).toBe(before.phrases.length);
+ page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Отменить последний импорт'}).click();
+ await expect.poll(async()=> (await saved()).phrases[0].rule).toBe(before.phrases[0].rule);
+ expect((await saved()).cards).toEqual(before.cards);expect((await saved()).events).toEqual(before.events);
+});

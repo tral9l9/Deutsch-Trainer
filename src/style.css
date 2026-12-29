@@ -97,3 +97,9 @@ main:has(.today) .menu-toggle{position:absolute;right:14px}
 .trainer-header .trainer-pause{width:calc(44px + 10mm);min-width:calc(44px + 10mm);padding:0;display:grid;place-items:center}
 @media(max-width:420px){.trainer-header>div:first-child{overflow:hidden}.trainer-header>div:first-child>div:last-child{min-width:0}.trainer-header b{font-size:11px;letter-spacing:0}.trainer-header small{font-size:10px;letter-spacing:0}.trainer-header .logo{flex-shrink:0}.trainer-header{gap:4px}}
 @media(max-width:365px){.trainer-header>div:first-child>div:last-child{display:none}}
+
+.import-wizard .import-field{border-bottom:1px solid var(--line);padding:.5rem 0}
+.import-wizard .import-field small{display:block;white-space:pre-wrap;overflow-wrap:anywhere;opacity:.8}
+.import-wizard dl{display:grid;grid-template-columns:1fr auto;gap:.45rem;margin:1rem 0}
+.import-wizard dd{margin:0;text-align:right;max-width:180px;overflow-wrap:anywhere}
+.import-wizard p,.import-wizard label{overflow-wrap:anywhere}

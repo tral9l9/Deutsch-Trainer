@@ -7,10 +7,12 @@ import { practiceList, weakItems, histories, type Activity } from './lib/activit
 import { Practice } from './components/Practice';
 import Dexie from 'dexie';
 import deck from './deck.json';
-import { parse, normalize, type Phrase } from './lib/parser';
-import { parseChunks, type Chunk } from './lib/chunks';
+import { normalize, type Phrase } from './lib/parser';
+import { type Chunk } from './lib/chunks';
 import { fresh, review, restore, queue, Rating, type Card } from './lib/fsrs';
-import { validateModule, mergeModule, type StudyModule } from './lib/structuredImport';
+import type {StudyModule} from './lib/structuredImport';
+import {applyImport,makeImportPlan,undoImport,type ImportBatch,type ImportChange} from './lib/universalImport';
+import type {ImportRequest} from './components/ImportWizard';
 import { validateBackup, serializeBackup } from './lib/backup';
 import { AISettings } from './components/AISettings';
 import { VoiceTrainer } from './components/VoiceTrainer';
@@ -21,9 +23,13 @@ import { SettingsTab } from './tabs/SettingsTab';
 import { TrainingTab, initialMode } from './tabs/TrainingTab';
 import { Navigation, type Tab } from './components/Navigation';
 import type { Mode, AttemptDetails } from './lib/drill';
+const ImportWizard=React.lazy(()=>import('./components/ImportWizard').then(m=>({default:m.ImportWizard})));
 export type StudyEvent = { id: string; at: number; ok: boolean; rating: number } & Partial<AttemptDetails>;
 type Store = {
   modules?: StudyModule[];
+  baseKey?:string;
+  imports?:ImportBatch[];
+  lastImport?:{batchId:string;changes:ImportChange[]};
   phrases: Phrase[];
   cards: Record<string, Card>;
   events: StudyEvent[];
@@ -81,10 +87,17 @@ export function App() {
   const history = useMemo(() => histories(s.events), [s.events]);
   const [moduleIds,setModuleIds]=useState<string[]>([]);
   const [section,setSection]=useState('');
+  const [importOpen,setImportOpen]=useState(false);
   const visible=s.phrases;
-  const sectionFilters=moduleKey?(s.modules?.[0]?.filters||[]):[];
+  const currentBase=moduleKey||(kern?'kern':'main');
+  const sectionFilters=useMemo(()=>{
+    const native=(moduleKey?s.modules?.[0]?.filters||[]:[]).map(f=>({id:f.id,label:f.label,collection:s.modules![0].module_id+' · '+f.label}));
+    const names=new Set(native.map(f=>f.collection));
+    for(const p of visible)for(const c of p.collections||[])if(c!==moduleKey.slice(7)&&!names.has(c)){names.add(c);native.push({id:'collection:'+c,label:c,collection:c});}
+    return native;
+  },[visible,s.modules]);
   const selectedFilter=sectionFilters.find(f=>f.id===section);
-  const studyPhrases=selectedFilter?visible.filter(p=>p.collections?.includes(s.modules![0].module_id+' · '+selectedFilter.label)):visible;
+  const studyPhrases=selectedFilter?visible.filter(p=>p.collections?.includes(selectedFilter.collection)):visible;
   async function refreshModules(){const keys=await registry.table('state').toCollection().primaryKeys();setModuleIds(keys.filter((k):k is string=>typeof k==='string'&&k.startsWith('module:')));}
   async function switchBase(key:string){try{await persist(s);window.speechSynthesis?.cancel();window.location.href=import.meta.env.BASE_URL+(key==='main'?'':'?base='+encodeURIComponent(key));}catch(e){M(String(e));}}
 
@@ -283,45 +296,79 @@ export function App() {
       M(String(e));
     }
   }
+  async function targetDb(key:string){
+    if(key===currentBase)return {targetDb:db,key:stateKey,initial:s};
+    if(key==='kern'){
+      const targetDb=new Dexie('fluency-kern-1000-v1');targetDb.version(1).stores({state:'id'});
+      const stored=await targetDb.table('state').get('main');
+      if(stored)return {targetDb,key:'main',initial:stored.value as Store};
+      const response=await fetch(import.meta.env.BASE_URL+'Kern-1000.json');
+      if(!response.ok){targetDb.close();throw Error('Kern-1000 недоступна');}
+      const phrases:Phrase[]=await response.json();if(!Array.isArray(phrases)||!phrases.length||phrases.some(p=>!p.id?.startsWith('kern-')||!p.de||!p.ru)){targetDb.close();throw Error('Некорректная Kern-1000');}
+      return {targetDb,key:'main',initial:{...defaults,phrases}};
+    }
+    const raw=await registry.table('state').get(key);
+    if(key!=='main'&&!raw)throw Error('Учебная база не найдена');
+    return {targetDb:registry,key,initial:(raw?.value||defaults) as Store};
+  }
+  async function readImportTarget(target:string){
+    if(target===currentBase)return s.phrases;
+    const t=await targetDb(target);try{return t.initial.phrases;}finally{if(t.targetDb!==registry&&t.targetDb!==db)t.targetDb.close();}
+  }
+  async function commitImport(r:ImportRequest){
+    const target=r.target==='new'?'module:'+r.name:r.target;
+    if(r.target==='new'&&(!r.name||r.name.length>100||/[\u0000-\u001f]/.test(r.name)))throw Error('Некорректное название базы');
+    if(target===currentBase)await writes.current;
+    const t=r.target==='new'?{targetDb:registry,key:target,initial:{...defaults,phrases:[],baseKey:target}}:await targetDb(target);
+    try{
+      const next=await t.targetDb.transaction('rw',t.targetDb.table('state'),async()=>{
+        const table=t.targetDb.table('state'),prior=await table.get(t.key);
+        if(r.target==='new'&&prior)throw Error('База с таким названием уже существует. Выберите её.');
+        if(r.target!=='new'&&target.startsWith('module:')&&!prior)throw Error('База больше не существует');
+        const value=(prior?.value||t.initial) as Store;
+        const plan=makeImportPlan(r.doc,r.mapping,value.phrases,r.policy,r.section,r.plan.batch.id,r.plan.batch.createdAt);
+        if(JSON.stringify(plan.changes)!==JSON.stringify(r.plan.changes)||JSON.stringify(plan.batch.links)!==JSON.stringify(r.plan.batch.links))throw Error('База изменилась после предпросмотра; проверьте импорт заново');
+        if(!plan.batch.links.length)throw Error('Нет пригодных записей');
+        const next:Store={...value,baseKey:target,phrases:applyImport(value.phrases,plan),imports:[...(value.imports||[]),plan.batch],lastImport:{batchId:plan.batch.id,changes:plan.changes}};
+        await table.put({id:t.key,value:next});return next;
+      });
+      if(target===currentBase){persisted.current=next;S(next);}
+      await refreshModules();M('Импорт завершён: '+r.plan.added+' новых, '+r.plan.updated+' обновлённых, '+r.plan.invalid+' некорректных записей');
+    }finally{if(t.targetDb!==db&&t.targetDb!==registry)t.targetDb.close();}
+  }
+  async function cancelImport(){
+    if(!s.lastImport)return;
+    if(!window.confirm('Отменить последний импорт в текущей базе? Прогресс до импорта будет сохранён.'))return;
+    try{
+      await writes.current;
+      const next=await db.transaction('rw',db.table('state'),async()=>{
+        const table=db.table('state'),value=(await table.get(stateKey))?.value as Store;
+        const last=value?.lastImport;if(!last||last.batchId!==s.lastImport?.batchId)throw Error('Импорт изменён');
+        const protectedIds=new Set([...Object.keys(value.cards),...value.events.map(e=>e.id),...(value.resume?.ids||[])]);
+        const out={...value,phrases:undoImport(value.phrases,last.changes,protectedIds),imports:(value.imports||[]).filter(b=>b.id!==last.batchId),lastImport:undefined};
+        await table.put({id:stateKey,value:out});return out;
+      });
+      persisted.current=next;S(next);M('Последний импорт отменён');
+    }catch(e){M(String(e));}
+  }
   async function load(file: File) {
     try {
-      const text = await file.text();
-      if (file.name.toLowerCase().endsWith('.json')) {
-        const raw=JSON.parse(text);
-        if(raw && Array.isArray(raw.items)){
-          const m=validateModule(raw);
-          const key='module:'+m.module_id;
-          if(key===moduleKey)await persist(s);
-          const next=await registry.transaction('rw',registry.table('state'),async()=>{
-            const table=registry.table('state');
-            const prior=(await table.get(key))?.value as Store|undefined;
-            const value={...(prior||{...defaults,phrases:[]}),modules:[m],phrases:mergeModule(prior?.phrases||[],m)};
-            await table.put({id:key,value});return value;
-          });
-          if(key===moduleKey){persisted.current=next;S(next);}
-          await refreshModules();
-          M('Учебная база импортирована: '+m.module_id+' · '+m.items.length);
-          return;
-        }
-        const v = validateBackup(raw);
-        if(v.modules?.length){
-          if(v.modules.length!==1)throw Error('Сначала восстановите старую многомодульную копию в отдельном профиле');
-          const key='module:'+v.modules[0].module_id;
-          if(key!==moduleKey)throw Error('Откройте соответствующую учебную базу для восстановления');
-        }else if(moduleKey||v.phrases.some(p=>String(p.id).startsWith('kern-'))!==kern)throw Error('Резервная копия другой учебной базы');
-        S(v as unknown as Store);
-        Q([]);
-        I(0);
-      } else {
-        const items = text.includes('|')
-          ? parseChunks(text).map((c) => ({ ...c, verb: c.tag, forms: '' }))
-          : parse(text);
-        S((v) => ({ ...v, phrases: [...new Map([...v.phrases, ...items].map((x) => [x.id, x])).values()] }));
+      if(file.size>64*1024*1024)throw Error('Резервная копия больше 64 МиБ');
+      const v=validateBackup(JSON.parse(await file.text()));
+      if(v.modules&&v.modules.length>1)throw Error('Сначала восстановите старую многомодульную копию в отдельном профиле');
+      const backupBase=v.baseKey||(v.modules?.length?'module:'+v.modules[0].module_id:v.phrases.some(p=>String(p.id).startsWith('kern-'))?'kern':'main');
+      if(backupBase!==currentBase){
+        if(!backupBase.startsWith('module:')||await registry.table('state').get(backupBase))throw Error('Откройте соответствующую учебную базу для восстановления');
+        if(!window.confirm('Создать отдельную базу из резервной копии: '+backupBase.slice(7)+'?'))return;
+        await registry.transaction('rw',registry.table('state'),async()=>{
+          const table=registry.table('state');if(await table.get(backupBase))throw Error('База уже существует');
+          await table.add({id:backupBase,value:{...v,baseKey:backupBase}});
+        });
+        await refreshModules();M('Самостоятельная база восстановлена');return;
       }
-      M('Импорт завершён');
-    } catch (e) {
-      M(String(e));
-    }
+      if(!window.confirm('Заменить текущую базу и её прогресс данными резервной копии?'))return;
+      const next=v as unknown as Store;await persist(next);persisted.current=next;S(next);Q([]);I(0);M('Резервная копия восстановлена');
+    } catch (e) {M(String(e));}
   }
   return (
     <main className={`study-shell ${prefs.compact?'study-compact':''} ${prefs.focus&&tab==='Тренировка'?'study-focus':''} hand-${prefs.hand}`} style={{fontSize:`${prefs.font}%`}}>
@@ -359,7 +406,7 @@ export function App() {
         <p>Загрузка локальной базы…</p>
       ) : tab === 'Сегодня' ? (
         <>
-        {moduleKey&&<section className="card"><h2>{s.modules?.[0]?.module_id||moduleKey.slice(7)} · {s.phrases.length}</h2><label>Учебный раздел<select aria-label="Учебный раздел" value={section} onChange={e=>setSection(e.target.value)}><option value="">Все разделы · {s.phrases.length}</option>{sectionFilters.map(f=><option key={f.id} value={f.id}>{f.label} · {s.phrases.filter(p=>p.collections?.includes(s.modules![0].module_id+' · '+f.label)).length}</option>)}</select></label></section>}
+        {(moduleKey||sectionFilters.length>0)&&<section className="card"><h2>{s.modules?.[0]?.module_id||(moduleKey?moduleKey.slice(7):kern?'Kern-1000':'Основная база')} · {s.phrases.length}</h2><label>Учебный раздел<select aria-label="Учебный раздел" value={section} onChange={e=>setSection(e.target.value)}><option value="">Все разделы · {s.phrases.length}</option>{sectionFilters.map(f=><option key={f.id} value={f.id}>{f.label} · {s.phrases.filter(p=>p.collections?.includes(f.collection)).length}</option>)}</select></label></section>}
         {s.resume&&session[index]&&<button onClick={()=>T('Тренировка')}>Продолжить тренировку · {index+1}/{session.length}</button>}
         <TodayTab
           newUsed={newUsed}
@@ -423,7 +470,7 @@ export function App() {
       ) : tab === 'База' ? (
         <>
 
-        <LibraryTab modules={s.modules||[]} cards={s.cards} events={s.events} onBulk={async items=>{const map=new Map(items.map(p=>[p.id,p]));const next={...s,phrases:s.phrases.map(p=>map.get(p.id)||p)};await persist(next);persisted.current=next;S(next)}} key={shared?.nonce||'library'} shared={shared} onSharedConsumed={()=>setShared(undefined)} phrases={visible} speak={speak} onSave={async p=>{const next={...s,phrases:s.phrases.some(x=>x.id===p.id)?s.phrases.map(x=>x.id===p.id?p:x):[...s.phrases,p]};await persist(next);persisted.current=next;S(next)}} onStudy={list=>begin(queue(list,s.cards,Math.max(0,s.limits[0]-newUsed),Math.max(0,s.limits[1]-oldUsed)))} />
+        <LibraryTab imports={s.imports||[]} modules={s.modules||[]} cards={s.cards} events={s.events} onBulk={async items=>{const map=new Map(items.map(p=>[p.id,p]));const next={...s,phrases:s.phrases.map(p=>map.get(p.id)||p)};await persist(next);persisted.current=next;S(next)}} key={shared?.nonce||'library'} shared={shared} onSharedConsumed={()=>setShared(undefined)} phrases={visible} speak={speak} onSave={async p=>{const next={...s,phrases:s.phrases.some(x=>x.id===p.id)?s.phrases.map(x=>x.id===p.id?p:x):[...s.phrases,p]};await persist(next);persisted.current=next;S(next)}} onStudy={list=>begin(queue(list,s.cards,Math.max(0,s.limits[0]-newUsed),Math.max(0,s.limits[1]-oldUsed)))} />
         </>
       ) : tab === 'Прогресс' ? (
         <ProgressTab
@@ -439,7 +486,7 @@ export function App() {
       ) : tab === 'Настройки ИИ' ? (
         <AISettings />
       ) : (
-        <SettingsTab
+        importOpen?<React.Suspense fallback={<p>Загрузка мастера импорта…</p>}><ImportWizard current={currentBase} targets={[{key:'main',label:'Основная база'},{key:'kern',label:'Kern-1000'},...moduleIds.map(key=>({key,label:key.slice(7)}))]} onReadTarget={readImportTarget} onCommit={commitImport} onClose={()=>setImportOpen(false)}/></React.Suspense>:<SettingsTab
           speed={speed}
           limits={s.limits}
           onSpeed={(n) => {
@@ -450,6 +497,8 @@ export function App() {
           onSpeak={() => speak('Kannst du mir kurz helfen?')}
           onExport={exportData}
           onImport={load}
+          onImportWizard={()=>setImportOpen(true)}
+          onUndo={s.lastImport?()=>void cancelImport():undefined}
         />
       )}
       <Navigation

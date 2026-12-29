@@ -1,3 +1,4 @@
+import {validateImportBatches} from './universalImport';
 import {validateModules} from './structuredImport';
 import { isActivity } from './activities';
 import { labels, validPair } from './language';
@@ -91,7 +92,8 @@ export function validateBackup(v: any) {
       return [id, out];
     }),
   );
-  return { ...(v.modules===undefined?{}:{modules:validateModules(v.modules)}), phrases, cards, events, limits: [...v.limits], light: !!v.light };
+  if(v.baseKey!==undefined&&(typeof v.baseKey!=='string'||!['main','kern'].includes(v.baseKey)&&(!v.baseKey.startsWith('module:')||v.baseKey.length<=7||v.baseKey.length>107)))throw Error('Некорректный идентификатор базы');
+  return { ...(v.modules===undefined?{}:{modules:validateModules(v.modules)}), ...(v.baseKey===undefined?{}:{baseKey:v.baseKey as string}), ...(v.imports===undefined?{}:{imports:validateImportBatches(v.imports,ids)}), phrases, cards, events, limits: [...v.limits], light: !!v.light };
 }
 export function serializeBackup(state: unknown): string {
   return JSON.stringify(validateBackup(state), null, 2);
