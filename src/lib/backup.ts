@@ -1,3 +1,4 @@
+import {validateModules} from './structuredImport';
 import { isActivity } from './activities';
 import { labels, validPair } from './language';
 import { isMode } from './drill';
@@ -43,7 +44,7 @@ export function validateBackup(v: any) {
     ids.add(p.id);
     const out: Record<string, unknown> = {};
     for (const k of textFields) out[k] = p[k];
-    for (const k of ['tag', 'source', 'government', 'IDS', 'language', 'exampleDe', 'exampleRu']) if (typeof p[k] === 'string') out[k] = p[k];
+    for (const k of ['tag', 'source', 'government', 'IDS', 'language', 'exampleDe', 'exampleRu', 'moduleId', 'sourceId']) if (typeof p[k] === 'string') out[k] = p[k];
     for (const k of ['rank', 'freq', 'block'])
       if (typeof p[k] === 'string' || Number.isFinite(p[k])) out[k] = p[k];
     for (const k of ['favorite', 'archived']) if (typeof p[k] === 'boolean') out[k] = p[k];
@@ -90,7 +91,7 @@ export function validateBackup(v: any) {
       return [id, out];
     }),
   );
-  return { phrases, cards, events, limits: [...v.limits], light: !!v.light };
+  return { modules:validateModules(v.modules), phrases, cards, events, limits: [...v.limits], light: !!v.light };
 }
 export function serializeBackup(state: unknown): string {
   return JSON.stringify(validateBackup(state), null, 2);

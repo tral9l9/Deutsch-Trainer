@@ -10,6 +10,7 @@ import deck from './deck.json';
 import { parse, normalize, type Phrase } from './lib/parser';
 import { parseChunks, type Chunk } from './lib/chunks';
 import { fresh, review, restore, queue, Rating, type Card } from './lib/fsrs';
+import { validateModule, mergeModule, type StudyModule } from './lib/structuredImport';
 import { validateBackup, serializeBackup } from './lib/backup';
 import { AISettings } from './components/AISettings';
 import { VoiceTrainer } from './components/VoiceTrainer';
@@ -22,6 +23,7 @@ import { Navigation, type Tab } from './components/Navigation';
 import type { Mode, AttemptDetails } from './lib/drill';
 export type StudyEvent = { id: string; at: number; ok: boolean; rating: number } & Partial<AttemptDetails>;
 type Store = {
+  modules?: StudyModule[];
   phrases: Phrase[];
   cards: Record<string, Card>;
   events: StudyEvent[];
@@ -72,7 +74,9 @@ export function App() {
   const [last, setLast] = useState<{ n: number; correct: number }>();
   const [practiceCorrect, setPracticeCorrect] = useState(0);
   const history = useMemo(() => histories(s.events), [s.events]);
-  const active = s.phrases.filter(p=>!p.archived);
+  const [moduleSelection,selectModule]=useState('');
+  const visible=s.phrases.filter(p=>!moduleSelection||p.moduleId===moduleSelection);
+  const active = visible.filter(p=>!p.archived);
   const german = active.filter(isGerman);
   const failed = active.filter((p) => history.get(p.id)?.at(-1)?.ok === false);
   const [speed, Speed] = useState(() => Math.max(0.7, Math.min(1.2, Number(readSpeed()) || 0.9)));
@@ -252,7 +256,15 @@ export function App() {
     try {
       const text = await file.text();
       if (file.name.toLowerCase().endsWith('.json')) {
-        const v = validateBackup(JSON.parse(text));
+        const raw=JSON.parse(text);
+        if(raw && Array.isArray(raw.items)){
+          const m=validateModule(raw);
+          const next={...s,modules:[...(s.modules||[]).filter(x=>x.module_id!==m.module_id),m],phrases:mergeModule(s.phrases,m)};
+          await persist(next);persisted.current=next;S(next);
+          M('Учебная база импортирована: '+m.module_id+' · '+m.items.length);
+          return;
+        }
+        const v = validateBackup(raw);
         if (v.phrases.some(p=>String(p.id).startsWith('kern-')) !== kern) throw Error('Резервная копия другой учебной базы');
         S(v as unknown as Store);
         Q([]);
@@ -366,7 +378,8 @@ export function App() {
       ) : tab === 'База' ? (
         <>
           <label>Учебная база<select aria-label="Учебная база" value={kern?'kern':'main'} onChange={e=>{window.location.href=import.meta.env.BASE_URL+(e.target.value==='kern'?'?base=kern':'')}}><option value="main">Основная база</option><option value="kern">Kern-1000</option></select></label>
-        <LibraryTab cards={s.cards} events={s.events} onBulk={async items=>{const map=new Map(items.map(p=>[p.id,p]));const next={...s,phrases:s.phrases.map(p=>map.get(p.id)||p)};await persist(next);persisted.current=next;S(next)}} key={shared?.nonce||'library'} shared={shared} onSharedConsumed={()=>setShared(undefined)} phrases={s.phrases} speak={speak} onSave={async p=>{const next={...s,phrases:s.phrases.some(x=>x.id===p.id)?s.phrases.map(x=>x.id===p.id?p:x):[...s.phrases,p]};await persist(next);persisted.current=next;S(next)}} onStudy={list=>begin(queue(list,s.cards,Math.max(0,s.limits[0]-newUsed),Math.max(0,s.limits[1]-oldUsed)))} />
+        <label>Импортированная база<select aria-label="Импортированная база" value={moduleSelection} onChange={e=>selectModule(e.target.value)}><option value="">Все карточки</option>{(s.modules||[]).map(m=><option key={m.module_id} value={m.module_id}>{m.module_id}</option>)}</select></label>
+        <LibraryTab modules={s.modules||[]} cards={s.cards} events={s.events} onBulk={async items=>{const map=new Map(items.map(p=>[p.id,p]));const next={...s,phrases:s.phrases.map(p=>map.get(p.id)||p)};await persist(next);persisted.current=next;S(next)}} key={shared?.nonce||'library'} shared={shared} onSharedConsumed={()=>setShared(undefined)} phrases={visible} speak={speak} onSave={async p=>{const next={...s,phrases:s.phrases.some(x=>x.id===p.id)?s.phrases.map(x=>x.id===p.id?p:x):[...s.phrases,p]};await persist(next);persisted.current=next;S(next)}} onStudy={list=>begin(queue(list,s.cards,Math.max(0,s.limits[0]-newUsed),Math.max(0,s.limits[1]-oldUsed)))} />
         </>
       ) : tab === 'Прогресс' ? (
         <ProgressTab

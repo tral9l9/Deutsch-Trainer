@@ -125,3 +125,7 @@ Gemini models.list with pagination and generateContent filtering; HTTP details, 
 - 2026-12-28: Reordered AI key settings to provider → key → model discovery → model → connection check → diagnostics → key controls. Preserved multi-key routing and storage; cleared discovered models on key/provider change. CI pending.
 
 - 2026-12-28: AI settings audit: previous Build and Publish PWA succeeded. Fixed provider option value, disabled key edits during requests, preserved enabled flag during connection test. Retest pending.
+
+
+### Structured import (2026-12-29)
+Implemented module JSON import, source preservation, namespaced card IDs, collection filters and group inspection. CI and publication pending. Existing modules retain removed cards to protect progress; arbitrary relation schemas are not interpreted.
