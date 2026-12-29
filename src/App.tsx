@@ -80,11 +80,15 @@ export function App() {
   const [practiceCorrect, setPracticeCorrect] = useState(0);
   const history = useMemo(() => histories(s.events), [s.events]);
   const [moduleIds,setModuleIds]=useState<string[]>([]);
+  const [section,setSection]=useState('');
   const visible=s.phrases;
+  const sectionFilters=moduleKey?(s.modules?.[0]?.filters||[]):[];
+  const selectedFilter=sectionFilters.find(f=>f.id===section);
+  const studyPhrases=selectedFilter?visible.filter(p=>p.collections?.includes(s.modules![0].module_id+' · '+selectedFilter.label)):visible;
   async function refreshModules(){const keys=await registry.table('state').toCollection().primaryKeys();setModuleIds(keys.filter((k):k is string=>typeof k==='string'&&k.startsWith('module:')));}
   async function switchBase(key:string){try{await persist(s);window.speechSynthesis?.cancel();window.location.href=import.meta.env.BASE_URL+(key==='main'?'':'?base='+encodeURIComponent(key));}catch(e){M(String(e));}}
 
-  const active = visible.filter(p=>!p.archived);
+  const active = studyPhrases.filter(p=>!p.archived);
   const german = active.filter(isGerman);
   const failed = active.filter((p) => history.get(p.id)?.at(-1)?.ok === false);
   const [speed, Speed] = useState(() => Math.max(0.7, Math.min(1.2, Number(readSpeed()) || 0.9)));
@@ -355,12 +359,13 @@ export function App() {
         <p>Загрузка локальной базы…</p>
       ) : tab === 'Сегодня' ? (
         <>
+        {moduleKey&&<section className="card"><h2>{s.modules?.[0]?.module_id||moduleKey.slice(7)} · {s.phrases.length}</h2><label>Учебный раздел<select aria-label="Учебный раздел" value={section} onChange={e=>setSection(e.target.value)}><option value="">Все разделы · {s.phrases.length}</option>{sectionFilters.map(f=><option key={f.id} value={f.id}>{f.label} · {s.phrases.filter(p=>p.collections?.includes(s.modules![0].module_id+' · '+f.label)).length}</option>)}</select></label></section>}
         {s.resume&&session[index]&&<button onClick={()=>T('Тренировка')}>Продолжить тренировку · {index+1}/{session.length}</button>}
         <TodayTab
           newUsed={newUsed}
           oldUsed={oldUsed}
           limits={s.limits}
-          total={s.phrases.length}
+          total={studyPhrases.length}
           answers={s.events.length}
           due={due.length}
           onStart={() => begin(due)}
