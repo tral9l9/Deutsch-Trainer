@@ -18,7 +18,22 @@ jobs:
       - name: Audit and compatible remediation
         run: |
           npm audit --json > audit-before.json || true
-          npm pkg set 'devDependencies.vitest=5.1.2' 'overrides.tar=^8.0.2' 'overrides.glob=^13.0.8' 'overrides.minimatch=^11.0.8'
+          for pkg in vitest tar glob minimatch; do
+            echo "Published versions for $pkg:"
+            npm view "$pkg" version
+            npm view "$pkg" versions --json > "$pkg-versions.json"
+          done
+          npm pkg set 'devDependencies.vitest=5.1.2'
+          for spec in 'tar >=8.0.2' 'glob >=13.0.8' 'minimatch >=11.0.8'; do
+            pkg=${spec%% *}
+            range=${spec#* }
+            version=$(npm view "$pkg@$range" version --json 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d);process.stdin.on("end",()=>{try{const v=JSON.parse(s);if(typeof v==="string")console.log(v);else if(Array.isArray(v)&&v.length)console.log(v.at(-1))}catch{}})' || true)
+            if [ -n "$version" ]; then
+              npm pkg set "overrides.$pkg=$version"
+            else
+              echo "::warning::No published patched version for $pkg ($range); leaving dependency unchanged"
+            fi
+          done
           npm install --package-lock-only --ignore-scripts
           npm audit fix --package-lock-only --ignore-scripts || true
           npm audit --json > audit-after.json || true
@@ -33,6 +48,7 @@ jobs:
           path: |
             audit-before.json
             audit-after.json
+            '*-versions.json'
             package.json
             package-lock.json
       - run: npm audit --audit-level=low
