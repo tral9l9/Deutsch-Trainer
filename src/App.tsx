@@ -487,7 +487,7 @@ export function App() {
           </button>
         </aside>
       )}
-      {ready&&<label>Учебная база<select aria-label="Учебная база" value={moduleKey|| (kern?'kern':'main')} onChange={e=>void switchBase(e.target.value)}><option value="main">Основная база</option><option value="kern">Kern-1000</option>{moduleIds.map(k=><option key={k} value={k}>{k.slice(7)}</option>)}</select></label>}
+      {ready&&tab!=='Тренировка'&&<label>Учебная база<select aria-label="Учебная база" value={moduleKey|| (kern?'kern':'main')} onChange={e=>void switchBase(e.target.value)}><option value="main">Основная база</option><option value="kern">Kern-1000</option>{moduleIds.map(k=><option key={k} value={k}>{k.slice(7)}</option>)}</select></label>}
       {ready&&!!s.profiles?.length&&<label>Учебный профиль<select aria-label="Учебный профиль" value={profile?.id||''} onChange={e=>void switchProfile(e.target.value).catch(err=>M(String(err)))}><option value="">Основной профиль</option>{s.profiles.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
       {!ready ? (
         <p>Загрузка локальной базы…</p>
