@@ -1,6 +1,7 @@
-import React,{useState} from 'react';
+import React,{useState,useEffect} from 'react';
 import {available,nextTask,standardIntervals,validateConfig,type LeitnerConfig,type LeitnerState,type SessionMode} from '../lib/leitner';
 import type {Phrase} from '../lib/parser';
+import {ask,readEngine,readKeys} from '../lib/aiRouter';
 export function LeitnerSettings({config,onSave}:{config:LeitnerConfig;onSave:(c:LeitnerConfig)=>void}){
  const [draft,D]=useState(config),[error,E]=useState('');
  const number=(key:'newLimit'|'reviewLimit'|'totalLimit'|'control',label:string)=><label>{label}<input type="number" min={0} max={key==='control'?3650:30000} value={draft[key]} onChange={e=>D({...draft,[key]:Number(e.target.value)})}/></label>;
@@ -38,10 +39,29 @@ export function LeitnerTraining(p:Common&{generic:boolean;busy:boolean;onAnswer:
 }
 function LeitnerItem(p:Parameters<typeof LeitnerTraining>[0]&{phrase:Phrase;kind:'read'|'review'|'offer'|'extra'}){
  const [revealed,R]=useState(false),{phrase,kind}=p,c=p.state.cards[phrase.id],show=kind==='read'||revealed;
+ const [reverse,V]=useState(()=>localStorage.getItem('leitner-direction')==='ru'),[flipped,F]=useState(false);
+ const german=!(reverse!==flipped),de=phrase.de.replace('|',' '),ru=phrase.ru.replace('|',' ');
+ const cacheKey='leitner-help-v1:'+JSON.stringify([p.scope,phrase.id,de,ru]);
+ type Help={de?:string;ru?:string;analysis?:string};
+ const [help,H]=useState<Help>(()=>{try{return JSON.parse(localStorage.getItem(cacheKey)||'{}')}catch{return {}}});
+ const [translated,U]=useState(false),[analysisOpen,A]=useState(false),[pending,P]=useState(false),[error,E]=useState('');
+ const explanation=phrase.exampleDe||help.de||'';
+ const save=(patch:Help)=>H(old=>{const next={...old,...patch};try{localStorage.setItem(cacheKey,JSON.stringify(next))}catch{}return next});
+ const request=async(type:'de'|'ru'|'analysis')=>{if(pending)return;P(true);E('');try{
+ const instruction=type==='de'?'Gib genau eine kurze, einfache deutsche Bedeutung oder ein Anwendungsbeispiel. Keine Übersetzung, keine Synonyme.':type==='ru'?'Переведи только немецкое пояснение на русский.':'Объясни выражение по-русски: значение в контексте, грамматика, отделяемые приставки и отличие от исходного глагола, если применимо. Кратко, без выдуманных правил.';
+ const answer=await ask([{role:'system',content:instruction},{role:'user',content:JSON.stringify({de,ru,explanation:type==='ru'?explanation:undefined})}]);save({[type]:answer.trim()});
+ }catch(e){E(String(e))}finally{P(false)}};
+ useEffect(()=>{if(!p.generic&&kind!=='offer'&&!explanation&&navigator.onLine&&readEngine()!=='off'&&(readEngine()==='local'||readKeys().some(k=>k.enabled&&k.apiKey)))void request('de')},[]);
+ const flip=()=>{F(!flipped);R(true);U(false);A(false)};
+ const direction=()=>{V(!reverse);F(false);U(false);A(false);localStorage.setItem('leitner-direction',reverse?'de':'ru')};
  const mark=(a:Action)=>p.onAnswer(phrase.id,a,kind);
  if(kind==='offer')return <section className="card"><h2>Повторить сегодня ещё один раз для закрепления?</h2><p>{phrase.de.replace('|',' ')}</p><button disabled={p.busy} onClick={()=>mark('yes')}>Да, повторить в конце занятия</button><button disabled={p.busy} onClick={()=>mark('no')}>Нет, достаточно</button></section>;
- return <section className="card"><small>{kind==='extra'?'Дополнительное закрепление':kind==='read'?(c?'Повторное знакомство':'Первичное знакомство'):'Отсек '+c?.box}</small><h2>{(p.generic?phrase.ru:phrase.de).replace('|',' ')}</h2>
- {p.media?.(phrase.id,'front')}{!p.generic&&<button onClick={()=>p.speak(phrase.de.replace('|',' '),phrase.language)}>Прослушать</button>}
- {show?<><p>{(p.generic?phrase.de:phrase.ru).replace('|',' ')}</p>{phrase.forms&&<p>{phrase.forms}</p>}{phrase.rule&&<p>{phrase.rule}</p>}{phrase.exampleDe&&<p>{phrase.exampleDe}<br/><small>{phrase.exampleRu}</small></p>}{p.media?.(phrase.id,'back')}
- {kind==='read'?<button className="primary" disabled={p.busy} onClick={()=>mark('read')}>{c?'Повторно ознакомился':'Прочитал и понял'}</button>:<div className="tool-row"><button disabled={p.busy} onClick={()=>mark('forget')}>Не вспомнил</button><button className="primary" disabled={p.busy} onClick={()=>mark('remember')}>Вспомнил</button></div>}</>:<button className="primary" onClick={()=>R(true)}>Показать ответ</button>}</section>;
+ return <section className="card"><small>{kind==='extra'?'Дополнительное закрепление':kind==='read'?(c?'Повторное знакомство':'Первичное знакомство'):'Отсек '+c?.box}</small>
+ <button onClick={direction}>{reverse?'RU → DE':'DE → RU'}</button>
+ <button className="card" onClick={flip} aria-label="Перевернуть карточку"><h2>{german?de:ru}</h2></button>
+ {p.media?.(phrase.id,german?'front':'back')}
+ {german&&!p.generic&&<><button onClick={()=>p.speak(de,phrase.language)}>Прослушать</button>{show&&<>{phrase.forms&&<p>{phrase.forms}</p>}{explanation&&<><button onClick={()=>{U(!translated);if(!translated&&!help.ru&&!phrase.exampleRu)void request('ru')}}>{explanation}</button>{translated&&<p>{phrase.exampleRu||help.ru||'Перевод загружается…'}</p>}</>}
+ <button disabled={pending} onClick={()=>{A(!analysisOpen);if(!analysisOpen&&!help.analysis)void request('analysis')}}>Объяснить с ИИ</button>{analysisOpen&&help.analysis&&<p style={{whiteSpace:'pre-wrap'}}>{help.analysis}</p>}</>}</>}
+ {pending&&<small>Загрузка пояснения…</small>}{error&&<p role="alert">{error}</p>}
+ {show?(kind==='read'?<button className="primary" disabled={p.busy} onClick={()=>mark('read')}>{c?'Повторно ознакомился':'Прочитал и понял'}</button>:<div className="tool-row"><button disabled={p.busy} onClick={()=>mark('forget')}>Не вспомнил</button><button className="primary" disabled={p.busy} onClick={()=>mark('remember')}>Вспомнил</button></div>):<button className="primary" onClick={flip}>Показать ответ</button>}</section>;
 }
