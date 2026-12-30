@@ -1,3 +1,4 @@
+import {validateHelp} from './cardHelp';
 import {methods,validateLeitner} from './leitner';
 import {taskValidator,validateProfiles,validateResume,validateTemplates,type ProfileData,type Resume} from './cardProfiles';
 import type {Phrase} from './parser';
@@ -114,7 +115,7 @@ export function validateBackup(v: any) {
     }),
   );
   if(v.baseKey!==undefined&&(typeof v.baseKey!=='string'||!['main','kern'].includes(v.baseKey)&&(!v.baseKey.startsWith('module:')||v.baseKey.length<=7||v.baseKey.length>107)))throw Error('Некорректный идентификатор базы');
-  return { ...(v.learningMethod===undefined?{}:{learningMethod:v.learningMethod}), ...(leitner===undefined?{}:{leitner}), ...(modules===undefined?{}:{modules}), ...(v.baseKey===undefined?{}:{baseKey:v.baseKey as string}), ...(imports===undefined?{}:{imports}), ...(profiles===undefined?{}:{profiles}), ...(templates===undefined?{}:{templates}), ...(v.activeProfile===undefined?{}:{activeProfile:v.activeProfile as string}), ...(resume===undefined?{}:{resume}), ...(profileResumes===undefined?{}:{profileResumes}), phrases, cards, events, limits: [...v.limits], light: !!v.light };
+  return { ...(v.cardHelp===undefined?{}:{cardHelp:validateHelp(v.cardHelp)}), ...(v.learningMethod===undefined?{}:{learningMethod:v.learningMethod}), ...(leitner===undefined?{}:{leitner}), ...(modules===undefined?{}:{modules}), ...(v.baseKey===undefined?{}:{baseKey:v.baseKey as string}), ...(imports===undefined?{}:{imports}), ...(profiles===undefined?{}:{profiles}), ...(templates===undefined?{}:{templates}), ...(v.activeProfile===undefined?{}:{activeProfile:v.activeProfile as string}), ...(resume===undefined?{}:{resume}), ...(profileResumes===undefined?{}:{profileResumes}), phrases, cards, events, limits: [...v.limits], light: !!v.light };
 }
 export function serializeBackup(state: unknown): string {
   return JSON.stringify(validateBackup(state), null, 2);
