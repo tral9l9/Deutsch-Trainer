@@ -1,7 +1,8 @@
 import React,{useState,useEffect} from 'react';
 import {available,nextTask,standardIntervals,validateConfig,type LeitnerConfig,type LeitnerState,type SessionMode} from '../lib/leitner';
 import type {Phrase} from '../lib/parser';
-import {ask,readEngine,readKeys} from '../lib/aiRouter';
+import {readEngine} from '../lib/aiRouter';
+import {helpId,readHelp,saveHelp,getHelp,type Help} from '../lib/cardHelp';
 export function LeitnerSettings({config,onSave}:{config:LeitnerConfig;onSave:(c:LeitnerConfig)=>void}){
  const [draft,D]=useState(config),[error,E]=useState('');
  const number=(key:'newLimit'|'reviewLimit'|'totalLimit'|'control',label:string)=><label>{label}<input type="number" min={0} max={key==='control'?3650:30000} value={draft[key]} onChange={e=>D({...draft,[key]:Number(e.target.value)})}/></label>;
@@ -32,7 +33,7 @@ export function LeitnerHome({state,scope,day,phrases,onStart,onResume,statsOnly=
  {!statsOnly&&<div className="picker">{q&&q.day>day?<p role="alert">Дата устройства раньше сохранённого учебного дня. Обучение возобновится после восстановления даты.</p>:<><button className="primary" disabled={busy||!remaining&&!extras&&!offers} onClick={()=>onStart('all')}>Начать обучение</button><button disabled={busy||!newAvailable} onClick={()=>onStart('new')}>Только новые карточки</button><button disabled={busy||!reviewAvailable} onClick={()=>onStart('reviews')}>Только повторения</button><button disabled={busy||!ready||(!extras&&!offers)||!!available(state,q).length} onClick={()=>onStart('extra')}>Дополнительное закрепление</button>{ready&&q.session&&nextTask(state,scope,day)&&<button disabled={busy} onClick={onResume}>Продолжить занятие</button>}</>}</div>}</section>;
 }
 type Action='read'|'remember'|'forget'|'yes'|'no';
-export function LeitnerTraining(p:Common&{generic:boolean;busy:boolean;onAnswer:(id:string,a:Action,kind:'read'|'review'|'offer'|'extra')=>void;onHome:()=>void;onActive:()=>void;speak:(s:string,lang?:string)=>void;media?:(id:string,side:"front"|"back")=>React.ReactNode}){
+export function LeitnerTraining(p:Common&{base?:string;generic:boolean;busy:boolean;onAnswer:(id:string,a:Action,kind:'read'|'review'|'offer'|'extra')=>void;onHome:()=>void;onActive:()=>void;speak:(s:string,lang?:string)=>void;media?:(id:string,side:"front"|"back")=>React.ReactNode}){
  const task=nextTask(p.state,p.scope,p.day),phrase=p.phrases.find(x=>x.id===task?.id);
  if(!task||!phrase)return <section className="card"><h2>Занятие завершено</h2><p>Расписание сохранено. Незавершённые обязательные карточки остаются доступными.</p><button onClick={p.onHome}>К коробке</button>{p.phrases.some(x=>(p.state.cards[x.id]?.box||0)>=4)&&<><button onClick={p.onActive}>Перейти к активному обучению (FSRS)</button><small>Добровольно. Оценки Лейтнера не переносятся в FSRS.</small></>}</section>;
  return <LeitnerItem key={task.id+':'+task.kind} {...p} phrase={phrase} kind={task.kind}/>;
@@ -40,28 +41,23 @@ export function LeitnerTraining(p:Common&{generic:boolean;busy:boolean;onAnswer:
 function LeitnerItem(p:Parameters<typeof LeitnerTraining>[0]&{phrase:Phrase;kind:'read'|'review'|'offer'|'extra'}){
  const [revealed,R]=useState(false),{phrase,kind}=p,c=p.state.cards[phrase.id],show=kind==='read'||revealed;
  const [reverse,V]=useState(()=>localStorage.getItem('leitner-direction')==='ru'),[flipped,F]=useState(false);
- const german=!(reverse!==flipped),de=phrase.de.replace('|',' '),ru=phrase.ru.replace('|',' ');
- const cacheKey='leitner-help-v1:'+JSON.stringify([p.scope,phrase.id,de,ru]);
- type Help={de?:string;ru?:string;analysis?:string};
- const [help,H]=useState<Help>(()=>{try{return JSON.parse(localStorage.getItem(cacheKey)||'{}')}catch{return {}}});
+ const german=p.generic?(reverse!==flipped):!(reverse!==flipped),de=phrase.de.replace('|',' '),ru=phrase.ru.replace('|',' ');
+ const cacheKey=helpId(p.base||'main',p.scope,phrase.id,de,ru);
+ const [help,H]=useState<Help>({}),[question,Q]=useState('');
  const [translated,U]=useState(false),[analysisOpen,A]=useState(false),[pending,P]=useState(false),[error,E]=useState('');
  const explanation=phrase.exampleDe||help.de||'';
- const save=(patch:Help)=>H(old=>{const next={...old,...patch};try{localStorage.setItem(cacheKey,JSON.stringify(next))}catch{}return next});
- const request=async(type:'de'|'ru'|'analysis')=>{if(pending)return;P(true);E('');try{
- const instruction=type==='de'?'Gib genau eine kurze, einfache deutsche Bedeutung oder ein Anwendungsbeispiel. Keine Übersetzung, keine Synonyme.':type==='ru'?'Переведи только немецкое пояснение на русский.':'Объясни выражение по-русски: значение в контексте, грамматика, отделяемые приставки и отличие от исходного глагола, если применимо. Кратко, без выдуманных правил.';
- const answer=await ask([{role:'system',content:instruction},{role:'user',content:JSON.stringify({de,ru,explanation:type==='ru'?explanation:undefined})}]);save({[type]:answer.trim()});
- }catch(e){E(String(e))}finally{P(false)}};
- useEffect(()=>{if(!p.generic&&kind!=='offer'&&!explanation&&navigator.onLine&&readEngine()!=='off'&&(readEngine()==='local'||readKeys().some(k=>k.enabled&&k.apiKey)))void request('de')},[]);
+ const request=async(type:'de'|'ru'|'analysis'|'question')=>{if(pending)return;P(true);E('');try{H(await getHelp(cacheKey,type,de,ru,explanation,question));if(type==='question')Q('')}catch(e){E(String(e))}finally{P(false)}};
+ useEffect(()=>{let active=true;void (async()=>{try{let old=await readHelp(cacheKey);const legacy='leitner-help-v1:'+JSON.stringify([p.scope,phrase.id,de,ru]);const raw=localStorage.getItem(legacy);if(raw&&!old.de&&!old.analysis){old=await saveHelp(cacheKey,JSON.parse(raw));localStorage.removeItem(legacy)}if(!active)return;H(old);if(!p.generic&&kind!=='offer'&&!phrase.exampleDe&&!old.de&&navigator.onLine&&readEngine()!=='off'){P(true);try{const next=await getHelp(cacheKey,'de',de,ru,'');if(active)H(next)}finally{if(active)P(false)}}}catch(e){if(active)E(String(e))}})();return()=>{active=false}},[cacheKey]);
  const flip=()=>{F(!flipped);R(true);U(false);A(false)};
- const direction=()=>{V(!reverse);F(false);U(false);A(false);localStorage.setItem('leitner-direction',reverse?'de':'ru')};
+ const direction=()=>{V(!reverse);F(false);R(false);U(false);A(false);localStorage.setItem('leitner-direction',reverse?'de':'ru')};
  const mark=(a:Action)=>p.onAnswer(phrase.id,a,kind);
  if(kind==='offer')return <section className="card"><h2>Повторить сегодня ещё один раз для закрепления?</h2><p>{phrase.de.replace('|',' ')}</p><button disabled={p.busy} onClick={()=>mark('yes')}>Да, повторить в конце занятия</button><button disabled={p.busy} onClick={()=>mark('no')}>Нет, достаточно</button></section>;
  return <section className="card"><small>{kind==='extra'?'Дополнительное закрепление':kind==='read'?(c?'Повторное знакомство':'Первичное знакомство'):'Отсек '+c?.box}</small>
  <button onClick={direction}>{reverse?'RU → DE':'DE → RU'}</button>
  <button className="card" onClick={flip} aria-label="Перевернуть карточку"><h2>{german?de:ru}</h2></button>
  {p.media?.(phrase.id,german?'front':'back')}
- {german&&!p.generic&&<><button onClick={()=>p.speak(de,phrase.language)}>Прослушать</button>{show&&<>{phrase.forms&&<p>{phrase.forms}</p>}{explanation&&<><button onClick={()=>{U(!translated);if(!translated&&!help.ru&&!phrase.exampleRu)void request('ru')}}>{explanation}</button>{translated&&<p>{phrase.exampleRu||help.ru||'Перевод загружается…'}</p>}</>}
- <button disabled={pending} onClick={()=>{A(!analysisOpen);if(!analysisOpen&&!help.analysis)void request('analysis')}}>Объяснить с ИИ</button>{analysisOpen&&help.analysis&&<p style={{whiteSpace:'pre-wrap'}}>{help.analysis}</p>}</>}</>}
+ {german&&!p.generic&&<><button onClick={()=>p.speak(de,phrase.language)}>Прослушать</button>{show&&<>{phrase.forms&&<p>{phrase.forms}</p>}{explanation&&<><button disabled={pending} onClick={()=>{U(!translated);if(!translated&&!help.ru&&!phrase.exampleRu)void request('ru')}}>{explanation}</button>{translated&&<p>{phrase.exampleRu||help.ru||'Перевод пока недоступен'}</p>}</>}
+ <button disabled={pending} onClick={()=>{A(!analysisOpen);if(!analysisOpen&&!help.analysis)void request('analysis')}}>Объяснить с ИИ</button>{analysisOpen&&<>{help.analysis&&<p style={{whiteSpace:'pre-wrap'}}>{help.analysis}</p>}{Object.entries(help.questions||{}).map(([q,a])=><div key={q}><b>{q}</b><p>{a}</p></div>)}<input aria-label="Вопрос к ИИ" value={question} onChange={e=>Q(e.target.value)}/><button disabled={pending||!question.trim()} onClick={()=>void request('question')}>Спросить ИИ</button></>}{help.source&&!phrase.exampleDe&&<small>Источник: {help.source}</small>}{!explanation&&<button disabled={pending} onClick={()=>void request('de')}>Получить пояснение</button>}</>}</>}
  {pending&&<small>Загрузка пояснения…</small>}{error&&<p role="alert">{error}</p>}
  {show?(kind==='read'?<button className="primary" disabled={p.busy} onClick={()=>mark('read')}>{c?'Повторно ознакомился':'Прочитал и понял'}</button>:<div className="tool-row"><button disabled={p.busy} onClick={()=>mark('forget')}>Не вспомнил</button><button className="primary" disabled={p.busy} onClick={()=>mark('remember')}>Вспомнил</button></div>):<button className="primary" onClick={flip}>Показать ответ</button>}</section>;
 }
