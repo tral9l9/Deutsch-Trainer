@@ -1,3 +1,4 @@
+import {exportHelp,restoreHelp} from './lib/cardHelp';
 import {mediaForCards} from './lib/importMedia';
 import {LocalMedia} from './components/LocalMedia';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -363,7 +364,7 @@ export function App() {
   }
   async function exportData() {
     try {
-      const json = serializeBackup(s);
+      const json = serializeBackup({...s,cardHelp:await exportHelp(currentBase)});
       if(isAndroid()){await nano.saveBackup({json});M('Резервная копия без настроек ИИ сохранена');return;}
       const a = document.createElement('a');
       const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
@@ -450,10 +451,10 @@ export function App() {
           const table=registry.table('state');if(await table.get(backupBase))throw Error('База уже существует');
           await table.add({id:backupBase,value:{...v,baseKey:backupBase}});
         });
-        await refreshModules();M('Самостоятельная база восстановлена');return;
+        if(v.cardHelp)await restoreHelp(backupBase,v.cardHelp);await refreshModules();M('Самостоятельная база восстановлена');return;
       }
       if(!window.confirm('Заменить текущую базу и её прогресс данными резервной копии?'))return;
-      const next=v as unknown as Store;await persist(next,true);persisted.current=next;S(next);setSection('');restoreSession(next);M('Резервная копия восстановлена');
+      const next=v as unknown as Store;await persist(next,true);if(v.cardHelp)await restoreHelp(currentBase,v.cardHelp);persisted.current=next;S(next);setSection('');restoreSession(next);M('Резервная копия восстановлена');
     } catch (e) {M(String(e));}
   }
   return (
@@ -521,7 +522,7 @@ export function App() {
         </>}
         </>
       ) : tab === 'Тренировка' && method==='leitner' && leitner ? (
-        <LeitnerTraining state={leitner} scope={leitnerScope} day={leitnerDay} phrases={visible} generic={generic} media={(id,side)=><LocalMedia items={media.get(id)} side={side} reverse={!generic}/>} busy={leitnerBusy} speak={speak} onAnswer={(id,a,kind)=>void mutateLeitner((l,day)=>answer(l,leitnerScope,day,id,a,kind))} onHome={()=>T('Сегодня')} onActive={()=>void changeLearningMethod('classic')}/>
+        <LeitnerTraining base={currentBase} state={leitner} scope={leitnerScope} day={leitnerDay} phrases={visible} generic={generic} media={(id,side)=><LocalMedia items={media.get(id)} side={side} reverse={!generic}/>} busy={leitnerBusy} speak={speak} onAnswer={(id,a,kind)=>void mutateLeitner((l,day)=>answer(l,leitnerScope,day,id,a,kind))} onHome={()=>T('Сегодня')} onActive={()=>void changeLearningMethod('classic')}/>
       ) : tab === 'Тренировка' && session[index] ? (
         practice && practice !== 'correction' ? (
           <>
